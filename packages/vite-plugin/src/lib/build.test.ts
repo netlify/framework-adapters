@@ -97,6 +97,22 @@ describe('build targets', () => {
     ])
   })
 
+  test('escapes URLPattern syntax in file names', async () => {
+    const root = await createProject()
+    await writeClientBuild(root, ['photo(1).png', 'c++.txt', 'file:v2.js', 'a*b.png', 'what?.html'])
+    await buildProject(root, { target: 'edge' })
+
+    expect(await readExcludedPath(root)).toEqual([
+      '/.netlify/*',
+      '/a\\*b.png',
+      '/c\\+\\+.txt',
+      '/file\\:v2.js',
+      '/photo\\(1\\).png',
+      '/what\\?',
+      '/what\\?.html',
+    ])
+  })
+
   // https://vite.dev/config/shared-options#base
   test.for([
     { base: '', prefix: '/' },

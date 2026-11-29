@@ -131,17 +131,22 @@ const listFiles = async (directory: string): Promise<string[] | undefined> => {
     .map((entry) => toPosixPath(relative(directory, join(entry.parentPath, entry.name))))
 }
 
+// `excludedPath` is a URLPattern, so characters in file names mustn't be read
+// as pattern syntax.
+const escapePattern = (path: string) => path.replace(/[\\:*?+(){}]/g, '\\$&')
+
 // Every URL the CDN serves from the client build, including the extensionless
 // paths of HTML files.
 const getStaticPaths = async (config: ResolvedConfig): Promise<string[]> => {
   const base = new URL(config.base, 'http://localhost').pathname
   const client = config.environments.client.build
   const paths = new Set<string>()
+  const patterns: string[] = []
   let files = await listFiles(resolve(config.root, client.outDir))
 
   // The client build hasn't run yet, so fall back to what it will contain.
   if (files === undefined) {
-    paths.add(`${base}${toPosixPath(client.assetsDir)}/*`)
+    patterns.push(`${escapePattern(`${base}${toPosixPath(client.assetsDir)}`)}/*`)
     files = config.publicDir ? await listFiles(config.publicDir) : undefined
   }
 
@@ -161,7 +166,7 @@ const getStaticPaths = async (config: ResolvedConfig): Promise<string[]> => {
     }
   }
 
-  return [...paths].sort()
+  return [...patterns, ...[...paths].map(escapePattern)].sort()
 }
 
 export function createBuildPlugin(options: BuildPluginOptions = {}): Plugin {
