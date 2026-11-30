@@ -57,12 +57,6 @@ type Handler = (request: Request) => Promise<Response>
 
 const importModule = async <T>(path: string) => (await import(pathToFileURL(path).href)) as T
 
-const exists = (path: string) =>
-  readFile(path).then(
-    () => true,
-    () => false,
-  )
-
 describe('build targets', () => {
   test('writes a function that serves the SSR entry', async () => {
     const root = await createProject()
@@ -203,36 +197,5 @@ describe('build targets', () => {
     const file = join(root, '.netlify/v1/server/index.mjs')
     const { default: server } = await importModule<{ default: { fetch: Handler } }>(file)
     expect(await (await server.fetch(new Request('http://localhost/b'))).text()).toBe('hello from /b')
-  })
-
-  test('fails when the project already has its own server', async () => {
-    const root = await createProject()
-    await mkdir(join(root, 'netlify/server'), { recursive: true })
-    await writeFile(join(root, 'netlify/server/index.ts'), 'export default {}')
-
-    await expect(buildProject(root, { target: 'server' })).rejects.toThrow(
-      "build.target is set to 'server', but this project already has a Netlify Server in netlify/server/index.ts",
-    )
-    expect(await exists(join(root, '.netlify/v1/server/index.mjs'))).toBe(false)
-
-    await buildProject(root, { target: 'function' })
-  })
-
-  test('fails when another tool already wrote a server', async () => {
-    const root = await createProject()
-    await mkdir(join(root, '.netlify/v1/server'), { recursive: true })
-    await writeFile(join(root, '.netlify/v1/server/index.js'), 'export default {}')
-
-    await expect(buildProject(root, { target: 'server' })).rejects.toThrow(
-      'already has a Netlify Server in .netlify/v1/server/index.js',
-    )
-  })
-
-  test('builds the server again over its own output', async () => {
-    const root = await createProject()
-    await buildProject(root, { target: 'server' })
-    await buildProject(root, { target: 'server' })
-
-    expect(await exists(join(root, '.netlify/v1/server/index.mjs'))).toBe(true)
   })
 })

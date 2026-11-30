@@ -11,9 +11,6 @@ import type { BuildPluginOptions, BuildTarget } from './types.js'
 
 export type { BuildPluginOptions }
 
-const USER_SERVER_DIRECTORY = 'netlify/server'
-const SERVER_ENTRY_BASENAMES = new Set(['index.js', 'index.mjs', 'index.ts', 'index.mts'])
-
 const DEFAULT_DISPLAY_NAME = '@netlify/vite-plugin server handler'
 const GENERATOR = `${name}@${version}`
 
@@ -94,28 +91,6 @@ const TARGETS: Record<BuildTarget, Target> = {
 }
 
 const toPosixPath = (path: string) => path.split(sep).join(posixSep)
-
-const findServerEntries = async (root: string, directory: string): Promise<string[]> => {
-  const files = await readdir(join(root, directory)).catch((): string[] => [])
-
-  return files.filter((file) => SERVER_ENTRY_BASENAMES.has(file)).map((file) => `${directory}/${file}`)
-}
-
-// A project can have one server only.
-const assertNoOtherServer = async (root: string) => {
-  const generatedEntry = TARGETS.server.file
-  const frameworkEntries = await findServerEntries(root, dirname(generatedEntry))
-  const otherEntries = [
-    ...(await findServerEntries(root, USER_SERVER_DIRECTORY)),
-    ...frameworkEntries.filter((entry) => entry !== generatedEntry),
-  ]
-
-  if (otherEntries.length !== 0) {
-    throw new Error(
-      `build.target is set to 'server', but this project already has a Netlify Server in ${otherEntries.join(', ')}. A project can have one server only, so remove it to deploy your app's server build as the server, or set build.target to 'function' or 'edge'.`,
-    )
-  }
-}
 
 // TODO(serhalp): In the future, support Remix/RR7 by allowing a custom `getServerEntrypoint`
 // passed as a plugin opt.
@@ -199,13 +174,6 @@ export function createBuildPlugin(options: BuildPluginOptions = {}): Plugin {
     /** @see {@link https://vite.dev/guide/api-plugin.html#configresolved} */
     configResolved(config) {
       resolvedConfig = config
-    },
-
-    /** @see {@link https://rollupjs.org/plugin-development/#buildstart} */
-    async buildStart() {
-      if (target === 'server') {
-        await assertNoOtherServer(resolvedConfig.root)
-      }
     },
 
     /** @see {@link https://rollupjs.org/plugin-development/#writebundle} */
