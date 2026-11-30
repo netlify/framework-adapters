@@ -48,7 +48,7 @@ const writeClientBuild = async (root: string, files: string[]) => {
 }
 
 const readExcludedPath = async (root: string) => {
-  const contents = await readFile(join(root, '.netlify/v1/edge-functions/server.mjs'), 'utf8')
+  const contents = await readFile(join(root, '.netlify/v1/edge-functions/netlify-vite-plugin.mjs'), 'utf8')
 
   return JSON.parse(/excludedPath: (.*),/.exec(contents)?.[1] ?? 'null') as unknown
 }
@@ -62,7 +62,7 @@ describe('build targets', () => {
     const root = await createProject()
     await buildProject(root, {})
 
-    const file = join(root, '.netlify/v1/functions/server.mjs')
+    const file = join(root, '.netlify/v1/functions/netlify-vite-plugin.mjs')
     const { default: handler, config } = await importModule<{ default: Handler; config: unknown }>(file)
 
     expect(config).toMatchObject({ path: '/*', excludedPath: ['/.netlify/*'], preferStatic: true })
@@ -74,7 +74,7 @@ describe('build targets', () => {
     await writeClientBuild(root, ['index.html', 'assets/app.js', 'about/index.html', 'docs.html', 'favicon.ico'])
     await buildProject(root, { target: 'edge' })
 
-    const contents = await readFile(join(root, '.netlify/v1/edge-functions/server.mjs'), 'utf8')
+    const contents = await readFile(join(root, '.netlify/v1/edge-functions/netlify-vite-plugin.mjs'), 'utf8')
 
     expect(contents).toContain('path: "/*"')
     expect(contents).toContain('cache: "manual"')
@@ -112,7 +112,7 @@ describe('build targets', () => {
       Reflect.deleteProperty(globalThis, name)
     }
 
-    const file = join(root, '.netlify/v1/edge-functions/server.mjs')
+    const file = join(root, '.netlify/v1/edge-functions/netlify-vite-plugin.mjs')
     const { default: handler } = await importModule<{ default: Handler }>(file)
 
     expect(await (await handler(new Request('http://localhost/'))).text()).toBe('function,object,function,function')

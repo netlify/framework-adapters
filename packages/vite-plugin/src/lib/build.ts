@@ -27,7 +27,7 @@ interface Target {
 
 const TARGETS: Record<BuildTarget, Target> = {
   function: {
-    file: '.netlify/v1/functions/server.mjs',
+    file: '.netlify/v1/functions/netlify-vite-plugin.mjs',
     render: ({ entrypoint, displayName, excludedPaths }) => js`
       import serverEntrypoint from "${entrypoint}";
 
@@ -48,7 +48,7 @@ const TARGETS: Record<BuildTarget, Target> = {
   },
 
   edge: {
-    file: '.netlify/v1/edge-functions/server.mjs',
+    file: '.netlify/v1/edge-functions/netlify-vite-plugin.mjs',
     // Edge functions have no `preferStatic`, so static paths are excluded, and
     // need `cache: "manual"` for the app's caching headers to apply.
     //
