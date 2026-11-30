@@ -97,6 +97,32 @@ describe('build targets', () => {
     ])
   })
 
+  test("writes an edge function that sets Node's globals before the SSR entry loads", async () => {
+    const root = await createProject()
+    await writeFile(
+      join(root, 'server.js'),
+      `const types = [typeof Buffer, typeof global, typeof setImmediate, typeof clearImmediate].join()
+      export default { fetch: () => new Response(types) }`,
+    )
+    await buildProject(root, { target: 'edge' })
+
+    // Like the edge runtime, where npm packages are the only code that sees them.
+    const { Buffer, global, setImmediate, clearImmediate } = Object.getOwnPropertyDescriptors(globalThis)
+    const originals = { Buffer, global, setImmediate, clearImmediate }
+    cleanupJobs.push(() => {
+      Object.defineProperties(globalThis, originals)
+      return Promise.resolve()
+    })
+    for (const name of Object.keys(originals)) {
+      Reflect.deleteProperty(globalThis, name)
+    }
+
+    const file = join(root, '.netlify/v1/edge-functions/server.mjs')
+    const { default: handler } = await importModule<{ default: Handler }>(file)
+
+    expect(await (await handler(new Request('http://localhost/'))).text()).toBe('function,object,function,function')
+  })
+
   test('escapes URLPattern syntax in file names', async () => {
     const root = await createProject()
     await writeClientBuild(root, ['photo(1).png', 'c++.txt', 'file:v2.js', 'a*b.png', 'what?.html'])

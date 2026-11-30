@@ -54,8 +54,20 @@ const TARGETS: Record<BuildTarget, Target> = {
     file: '.netlify/v1/edge-functions/server.mjs',
     // Edge functions have no `preferStatic`, so static paths are excluded, and
     // need `cache: "manual"` for the app's caching headers to apply.
+    //
+    // The edge runtime's Deno only exposes Node's globals to npm packages, but
+    // server builds bundle those packages (e.g. React's server renderer), so they
+    // are set before the entry point is imported.
     render: ({ entrypoint, displayName, excludedPaths }) => js`
-      import serverEntrypoint from "${entrypoint}";
+      import { Buffer } from "node:buffer";
+      import { clearImmediate, setImmediate } from "node:timers";
+
+      globalThis.Buffer ??= Buffer;
+      globalThis.global ??= globalThis;
+      globalThis.setImmediate ??= setImmediate;
+      globalThis.clearImmediate ??= clearImmediate;
+
+      const { default: serverEntrypoint } = await import("${entrypoint}");
 
       if (typeof serverEntrypoint?.fetch !== "function") {
         console.error("The server entry point must have a default export with a property \`fetch: (req: Request) => Promise<Response>\`");
