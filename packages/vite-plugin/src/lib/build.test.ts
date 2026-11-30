@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { platform } from 'node:process'
 import { pathToFileURL } from 'node:url'
 
 import { build } from 'vite'
@@ -125,15 +126,22 @@ describe('build targets', () => {
 
   test('escapes URLPattern syntax in file names', async () => {
     const root = await createProject()
-    await writeClientBuild(root, ['photo(1).png', 'c++.txt', 'file:v2.js', 'a*b.png', 'what?.html'])
+    await writeClientBuild(root, ['photo(1).png', 'c++.txt', '{a}.js'])
+    await buildProject(root, { target: 'edge' })
+
+    expect(await readExcludedPath(root)).toEqual(['/.netlify/*', '/\\{a\\}.js', '/c\\+\\+.txt', '/photo\\(1\\).png'])
+  })
+
+  // Windows doesn't allow these characters in file names.
+  test.skipIf(platform === 'win32')('escapes URLPattern syntax that only some file systems allow', async () => {
+    const root = await createProject()
+    await writeClientBuild(root, ['file:v2.js', 'a*b.png', 'what?.html'])
     await buildProject(root, { target: 'edge' })
 
     expect(await readExcludedPath(root)).toEqual([
       '/.netlify/*',
       '/a\\*b.png',
-      '/c\\+\\+.txt',
       '/file\\:v2.js',
-      '/photo\\(1\\).png',
       '/what\\?',
       '/what\\?.html',
     ])
