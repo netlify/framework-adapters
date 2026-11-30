@@ -69,6 +69,19 @@ describe('build targets', () => {
     expect(await (await handler(new Request('http://localhost/a'))).text()).toBe('hello from /a')
   })
 
+  test.for([
+    { target: 'function', file: '.netlify/v1/functions/netlify-vite-plugin.mjs' },
+    { target: 'edge', file: '.netlify/v1/edge-functions/netlify-vite-plugin.mjs' },
+  ] as const)('writes a display name with quotes for the $target target', async ({ target, file }) => {
+    const root = await createProject()
+    const displayName = 'Docs "preview" \\ handler'
+    await buildProject(root, { target, displayName })
+
+    const { config } = await importModule<{ config: { name: string } }>(join(root, file))
+
+    expect(config.name).toBe(displayName)
+  })
+
   test('writes an edge function that leaves every file in the client build to the CDN', async () => {
     const root = await createProject()
     await writeClientBuild(root, ['index.html', 'assets/app.js', 'about/index.html', 'docs.html', 'favicon.ico'])

@@ -29,7 +29,7 @@ const TARGETS: Record<BuildTarget, Target> = {
   function: {
     file: '.netlify/v1/functions/netlify-vite-plugin.mjs',
     render: ({ entrypoint, displayName, excludedPaths }) => js`
-      import serverEntrypoint from "${entrypoint}";
+      import serverEntrypoint from ${JSON.stringify(entrypoint)};
 
       if (typeof serverEntrypoint?.fetch !== "function") {
         console.error("The server entry point must have a default export with a property \`fetch: (req: Request) => Promise<Response>\`");
@@ -38,7 +38,7 @@ const TARGETS: Record<BuildTarget, Target> = {
       export default serverEntrypoint.fetch;
 
       export const config = {
-        name: "${displayName}",
+        name: ${JSON.stringify(displayName)},
         generator: "${GENERATOR}",
         path: "/*",
         excludedPath: ${JSON.stringify(excludedPaths)},
@@ -64,7 +64,7 @@ const TARGETS: Record<BuildTarget, Target> = {
       globalThis.setImmediate ??= setImmediate;
       globalThis.clearImmediate ??= clearImmediate;
 
-      const { default: serverEntrypoint } = await import("${entrypoint}");
+      const { default: serverEntrypoint } = await import(${JSON.stringify(entrypoint)});
 
       if (typeof serverEntrypoint?.fetch !== "function") {
         console.error("The server entry point must have a default export with a property \`fetch: (req: Request) => Promise<Response>\`");
@@ -73,7 +73,7 @@ const TARGETS: Record<BuildTarget, Target> = {
       export default (request) => serverEntrypoint.fetch(request);
 
       export const config = {
-        name: "${displayName}",
+        name: ${JSON.stringify(displayName)},
         generator: "${GENERATOR}",
         path: "/*",
         excludedPath: ${JSON.stringify(excludedPaths)},
@@ -85,7 +85,7 @@ const TARGETS: Record<BuildTarget, Target> = {
   server: {
     file: '.netlify/v1/server/index.mjs',
     render: ({ entrypoint }) => js`
-      export { default } from "${entrypoint}";
+      export { default } from ${JSON.stringify(entrypoint)};
     `,
   },
 }
