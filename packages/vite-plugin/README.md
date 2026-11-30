@@ -79,12 +79,6 @@ export default defineConfig({
 })
 ```
 
-To deploy the server build to a Netlify Server instead:
-
-```js
-netlify({ build: { enabled: true, target: 'server' } })
-```
-
 > [!WARNING]
 >
 > The generated function or edge function handles every path except Netlify's own `/.netlify/*` routes and, for an edge
