@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.4.0](https://github.com/netlify/framework-adapters/compare/vite-plugin-tanstack-start-v1.3.20...vite-plugin-tanstack-start-v1.4.0) (2026-12-08)
+
+
+### Features
+
+* **vite-plugin:** add build.target to deploy the server build to a function, edge function or server ([811dd4a](https://github.com/netlify/framework-adapters/commit/811dd4a0204ef051378351983b2b7b623c97d72a))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @netlify/vite-plugin bumped from 3.1.0 to 3.2.0
+
 ## [1.3.20](https://github.com/netlify/framework-adapters/compare/vite-plugin-tanstack-start-v1.3.19...vite-plugin-tanstack-start-v1.3.20) (2026-11-27)
 
 
