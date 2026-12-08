@@ -8,9 +8,16 @@ import type { Plugin } from 'vite'
 import { createLoggerFromViteLogger, type Logger } from './lib/logger.js'
 import { createBuildPlugin } from './lib/build.js'
 import { createSkewProtectionPlugin } from './lib/skew-protection.js'
-import type { BuildPluginOptions, BuildTarget } from './lib/types.js'
+import type {
+  BuildPluginOptions,
+  BuildTarget,
+  BuildTargetOptions,
+  EdgeFunctionConfig,
+  FunctionConfig,
+  ServerConfig,
+} from './lib/types.js'
 
-export type { BuildTarget }
+export type { BuildTarget, BuildTargetOptions, EdgeFunctionConfig, FunctionConfig, ServerConfig }
 
 export interface NetlifyPluginOptions extends Features {
   /**

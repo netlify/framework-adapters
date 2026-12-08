@@ -1,14 +1,9 @@
 import type { Plugin } from 'vite'
-import createNetlifyPlugin, { type BuildTarget, type NetlifyPluginOptions } from '@netlify/vite-plugin'
+import createNetlifyPlugin, { type BuildTargetOptions, type NetlifyPluginOptions } from '@netlify/vite-plugin'
 
 type DevOptions = Omit<NetlifyPluginOptions, 'build' | 'middleware'>
 
-export interface PluginOptions {
-  /**
-   * Where the server build deploys: a Netlify Function, Edge Function or
-   * Server (default: `'function'`).
-   */
-  target?: BuildTarget
+export type PluginOptions = BuildTargetOptions & {
   /**
    * Optional configuration of Netlify dev features
    * @see {link https://www.npmjs.com/package/@netlify/vite-plugin}
@@ -17,12 +12,13 @@ export interface PluginOptions {
 }
 
 export default function createNetlifyTanstackStartPlugin(options: PluginOptions = {}): Plugin[] {
+  const { dev, ...build } = options
   const netlifyPlugin = createNetlifyPlugin({
     build: {
       enabled: true,
-      target: options.target,
+      ...build,
     },
-    ...options.dev,
+    ...dev,
   }) as Plugin[]
   return netlifyPlugin
 }

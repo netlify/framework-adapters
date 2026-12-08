@@ -37,7 +37,10 @@
   },
   "author": "Netlify Inc.",
   "devDependencies": {
+    "@netlify/edge-functions": "^4.0.4",
     "@netlify/framework-adapters-test-utils": "*",
+    "@netlify/functions": "^6.2.0",
+    "@netlify/server": "^0.1.6",
     "@types/node": "^20.19.43",
     "@vitejs/deployment-metadata-types": "^0.1.1",
     "normalize-package-data": "^8.0.0",

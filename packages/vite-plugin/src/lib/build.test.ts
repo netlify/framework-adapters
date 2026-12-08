@@ -47,11 +47,21 @@ const writeClientBuild = async (root: string, files: string[]) => {
   }
 }
 
-const readExcludedPath = async (root: string) => {
-  const contents = await readFile(join(root, '.netlify/v1/edge-functions/netlify-vite-plugin.mjs'), 'utf8')
+const FILES = {
+  function: '.netlify/v1/functions/netlify-vite-plugin.mjs',
+  edge: '.netlify/v1/edge-functions/netlify-vite-plugin.mjs',
+  server: '.netlify/v2/server/index.mjs',
+} as const
 
-  return JSON.parse(/excludedPath: (.*),/.exec(contents)?.[1] ?? 'null') as unknown
+// JSON, so this also checks that the config is a literal.
+const readConfig = async (root: string, target: keyof typeof FILES) => {
+  const contents = await readFile(join(root, FILES[target]), 'utf8')
+  const [, config = 'null'] = /^export const config = (.*);$/ms.exec(contents) ?? []
+
+  return JSON.parse(config) as Record<string, unknown>
 }
+
+const readExcludedPath = async (root: string) => (await readConfig(root, 'edge')).excludedPath
 
 type Handler = (request: Request) => Promise<Response>
 
@@ -87,10 +97,7 @@ describe('build targets', () => {
     await writeClientBuild(root, ['index.html', 'assets/app.js', 'about/index.html', 'docs.html', 'favicon.ico'])
     await buildProject(root, { target: 'edge' })
 
-    const contents = await readFile(join(root, '.netlify/v1/edge-functions/netlify-vite-plugin.mjs'), 'utf8')
-
-    expect(contents).toContain('path: "/*"')
-    expect(contents).toContain('cache: "manual"')
+    expect(await readConfig(root, 'edge')).toMatchObject({ path: '/*', cache: 'manual' })
     expect(await readExcludedPath(root)).toEqual([
       '/.netlify/*',
       '/',
@@ -207,8 +214,85 @@ describe('build targets', () => {
     const root = await createProject()
     await buildProject(root, { target: 'server' })
 
-    const file = join(root, '.netlify/v1/server/index.mjs')
+    const file = join(root, '.netlify/v2/server/index.mjs')
     const { default: server } = await importModule<{ default: { fetch: Handler } }>(file)
     expect(await (await server.fetch(new Request('http://localhost/b'))).text()).toBe('hello from /b')
+    expect(await readConfig(root, 'server')).toEqual({
+      generator: expect.stringMatching(/^@netlify\/vite-plugin@/),
+      excludedPath: ['/.netlify/*'],
+    })
+  })
+})
+
+describe('config', () => {
+  test('passes the function options through, keeping the paths it excludes', async () => {
+    const root = await createProject()
+    await buildProject(root, {
+      config: {
+        excludedPath: '/app/admin/*',
+        rateLimit: { windowLimit: 10, windowSize: 60 },
+        region: 'fra',
+        includedFiles: ['content/**', './data/\\*.json'],
+        memory: '2gb',
+      },
+    })
+
+    expect(await readConfig(root, 'function')).toEqual({
+      name: '@netlify/vite-plugin server handler',
+      generator: expect.stringMatching(/^@netlify\/vite-plugin@/),
+      path: '/*',
+      excludedPath: ['/.netlify/*', '/app/admin/*'],
+      preferStatic: true,
+      includedFiles: ['../../../content/**', '../../../data/\\*.json'],
+      memory: '2gb',
+      rateLimit: { windowLimit: 10, windowSize: 60 },
+      region: 'fra',
+    })
+  })
+
+  test('passes the edge function options through, keeping the paths it excludes', async () => {
+    const root = await createProject()
+    await writeClientBuild(root, ['index.html'])
+    await buildProject(root, {
+      target: 'edge',
+      config: {
+        excludedPath: ['/app/admin/*'],
+        onError: 'bypass',
+        rateLimit: { action: 'rewrite', to: '/limited', windowLimit: 10, windowSize: 60 },
+      },
+    })
+
+    expect(await readConfig(root, 'edge')).toEqual({
+      name: '@netlify/vite-plugin server handler',
+      generator: expect.stringMatching(/^@netlify\/vite-plugin@/),
+      path: '/*',
+      excludedPath: ['/.netlify/*', '/app/admin/*', '/', '/index.html'],
+      cache: 'manual',
+      onError: 'bypass',
+      rateLimit: { action: 'rewrite', to: '/limited', windowLimit: 10, windowSize: 60 },
+    })
+  })
+
+  test('passes the server options through', async () => {
+    const root = await createProject()
+    await buildProject(root, {
+      target: 'server',
+      config: {
+        excludedPath: '/app/static/*',
+        includedFiles: ['content/**', '!content/drafts/**'],
+        region: 'fra',
+        scale: { min: 1, max: 3 },
+        size: 'medium',
+      },
+    })
+
+    expect(await readConfig(root, 'server')).toEqual({
+      generator: expect.stringMatching(/^@netlify\/vite-plugin@/),
+      excludedPath: ['/.netlify/*', '/app/static/*'],
+      includedFiles: ['../../../content/**', '!../../../content/drafts/**'],
+      region: 'fra',
+      scale: { min: 1, max: 3 },
+      size: 'medium',
+    })
   })
 })
