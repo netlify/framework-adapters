@@ -24,6 +24,11 @@ The plugin accepts the following options:
 
 ```typescript
 {
+  // Where the server build deploys: 'function' (default), 'edge' or 'server'.
+  target: 'function',
+  // Its configuration, such as `excludedPath` or `region`.
+  // See https://www.npmx.dev/package/@netlify/vite-plugin.
+  config: {},
   dev: {
     edgeFunctions: {
       enabled: false,

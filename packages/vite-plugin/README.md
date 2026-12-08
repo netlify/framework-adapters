@@ -61,14 +61,43 @@ The `build` options prepare your app's server build for deployment to Netlify, s
 adapter or plugin. They're currently supported for TanStack Start and SolidStart 2 projects.
 
 - `build.enabled` (boolean, default: `false`): Prepare the server build for deployment to Netlify
+- `build.target` (`'function'` | `'edge'` | `'server'`, default: `'function'`): Where the server build deploys
+  - `'function'`: a [Netlify Function](https://docs.netlify.com/build/functions/overview/)
+  - `'edge'`: a [Netlify Edge Function](https://docs.netlify.com/build/edge-functions/overview/). Requests for files in
+    the client build are left to the CDN.
+  - `'server'`: a [Netlify Server](https://docs.netlify.com/build/server/), for apps that need a long-lived process,
+    such as ones that stream updates to clients
 - `build.displayName` (string, default: `@netlify/vite-plugin server handler`): A display name for the serverless
   function or edge function deployed to Netlify
+- `build.config` (object): Configuration for the function, edge function or server. It always runs on `/*`, and
+  `excludedPath` adds to the paths that are always excluded. Paths in `includedFiles` are relative to the project root.
+  - `'function'`: `excludedPath`, `includedFiles`, `rateLimit`, `region`, and `memory` or `vcpu`. See
+    [Netlify Functions configuration](https://docs.netlify.com/build/functions/get-started/).
+  - `'edge'`: `excludedPath`, `onError` and `rateLimit`. See
+    [Netlify Edge Functions configuration](https://docs.netlify.com/build/edge-functions/declarations/).
+  - `'server'`: `excludedPath`, `includedFiles`, `region`, `scale` and `size`. See
+    [Netlify Server configuration](https://docs.netlify.com/build/server/api/#config-object).
 
 ```js
 import { defineConfig } from 'vite'
 import netlify from '@netlify/vite-plugin'
 
 export default defineConfig({
-  plugins: [netlify({ build: { enabled: true } })],
+  plugins: [
+    netlify({
+      build: {
+        enabled: true,
+        target: 'server',
+        config: { region: 'fra', size: 'medium' },
+      },
+    }),
+  ],
 })
 ```
+
+> [!WARNING]
+>
+> The generated function or edge function handles every path except Netlify's own `/.netlify/*` routes and, for an edge
+> function, the files in your client build. If you have your own Netlify Functions (typically in `netlify/functions`)
+> for which you've configured a `path`, the generated handler can receive requests meant for them. Add those paths to
+> `build.config.excludedPath`.
