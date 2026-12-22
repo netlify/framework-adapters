@@ -7,6 +7,7 @@
     "packages/angular-runtime",
     "packages/nuxt-module",
     "packages/vite-plugin",
+    "packages/vite-plugin-react-router",
     "packages/vite-plugin-tanstack-start"
   ],
   "version": "0.0.0",

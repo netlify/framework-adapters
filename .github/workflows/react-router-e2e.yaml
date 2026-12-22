@@ -1,0 +1,62 @@
+name: E2E Tests @netlify/vite-plugin-react-router
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'packages/vite-plugin-react-router/**'
+      - '.github/workflows/react-router-e2e.yaml'
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'packages/vite-plugin-react-router/**'
+      - '.github/workflows/react-router-e2e.yaml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    # These tests deploy to Netlify, which needs secrets that fork PRs don't have access to.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ['22.22.0', '24']
+    steps:
+      - uses: actions/checkout@v7
+      - name: Node.js ${{ matrix.node-version }}
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'npm'
+      # Fixture sites are installed with pnpm
+      - name: Install pnpm
+        uses: pnpm/action-setup@0ebf47130e4866e96fce0953f49152a61190b271 # v6.0.9
+        with:
+          version: 11.7.0
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2.0.5
+        with:
+          deno-version: 2.5.6
+      - name: Install dependencies
+        run: npm ci
+      - name: Build
+        run: npm run build -w packages/vite-plugin-react-router
+      - name: Install playwright browsers
+        run: npm exec -w packages/vite-plugin-react-router -- playwright install --with-deps chromium
+      - name: Tests
+        run: npm run test:e2e -w packages/vite-plugin-react-router
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: blob-report-${{ matrix.node-version }}
+          path: packages/vite-plugin-react-router/blob-report/
+          retention-days: 30

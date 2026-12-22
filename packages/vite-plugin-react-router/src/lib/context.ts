@@ -13,10 +13,7 @@ import { type RouterContext, createContext, RouterContextProvider } from 'react-
  * opted in to the flag.
  */
 export type GetLoadContextFunction<TNetlifyContext> =
-  | ((
-      request: Request,
-      context: TNetlifyContext,
-    ) => Promise<RouterContextProvider> | RouterContextProvider)
+  | ((request: Request, context: TNetlifyContext) => Promise<RouterContextProvider> | RouterContextProvider)
   | ((request: Request, context: TNetlifyContext) => Promise<AppLoadContext> | AppLoadContext)
 
 /**
@@ -26,9 +23,7 @@ export type GetLoadContextFunction<TNetlifyContext> =
  *
  * @example context.get(netlifyRouterContext).geo?.country?.name
  */
-export function createNetlifyRouterContext<TNetlifyContext>(): RouterContext<
-  Partial<TNetlifyContext>
-> {
+export function createNetlifyRouterContext<TNetlifyContext>(): RouterContext<Partial<TNetlifyContext>> {
   // We must use a singleton because Remix contexts rely on referential equality.
   // We can't hook into the request lifecycle in dev mode, so we use a Proxy to always read from the
   // current `Netlify.context` value, which is always contextual to the in-flight request.
@@ -59,4 +54,3 @@ export function createNetlifyRouterContext<TNetlifyContext>(): RouterContext<
     ),
   )
 }
-

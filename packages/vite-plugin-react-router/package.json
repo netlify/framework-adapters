@@ -1,6 +1,5 @@
 {
   "name": "@netlify/vite-plugin-react-router",
-  "private": true,
   "version": "4.0.1",
   "description": "React Router 7+ Vite plugin for Netlify",
   "type": "module",
@@ -31,14 +30,19 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "prepack": "pnpm run build",
-    "build": "tsdown",
-    "build:watch": "pnpm run build --watch",
-    "publint": "publint --strict"
+    "build": "node tools/skip-unsupported-node.js || tsdown",
+    "prepack": "npm run build",
+    "dev": "tsdown --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "node tools/skip-unsupported-node.js || vitest run",
+    "test:dev": "vitest",
+    "test:ci": "node tools/skip-unsupported-node.js || vitest run",
+    "test:e2e": "playwright test",
+    "publint": "npx -y publint --strict"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/netlify/remix-compute",
+    "url": "https://github.com/netlify/framework-adapters.git",
     "directory": "packages/vite-plugin-react-router"
   },
   "keywords": [
@@ -48,9 +52,9 @@
   ],
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/netlify/remix-compute/issues"
+    "url": "https://github.com/netlify/framework-adapters/issues"
   },
-  "homepage": "https://github.com/netlify/remix-compute#readme",
+  "homepage": "https://github.com/netlify/framework-adapters/tree/main/packages/vite-plugin-react-router#readme",
   "dependencies": {
     "@netlify/edge-functions": "^4.0.4",
     "@netlify/functions": "^6.1.2",
@@ -59,13 +63,20 @@
     "tinyglobby": "^0.2.10"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.0",
+    "@types/node": "^22.19.21",
     "@types/react": "^18.0.27",
     "@types/react-dom": "^18.0.10",
+    "netlify-cli": "^27.3.0",
+    "p-limit": "^7.3.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-router": "^7.9.4",
+    "semver": "^7.8.0",
     "tsdown": "^0.22.3",
-    "vite": "^8.0.16"
+    "typescript": "^5.8.3",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.9"
   },
   "peerDependencies": {
     "react-router": ">=7.9.0",
