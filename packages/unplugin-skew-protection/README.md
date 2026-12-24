@@ -87,7 +87,8 @@ token for each deploy, so builds that aren't part of one, such as `netlify build
 
 With Rollup and Rolldown, a lazily loaded chunk can import code from the entry that loaded it. In that case, the plugin
 moves the code of the entry to a separate file, such as `main-shared.js`, which the entry re-exports. This way, that
-code only runs once, even if your page loads the entry without the token.
+code only runs once, even if your page loads the entry without the token. If you set `patterns` yourself, make sure that
+they match this file too, as it isn't protected otherwise.
 
 ## Configuration options
 

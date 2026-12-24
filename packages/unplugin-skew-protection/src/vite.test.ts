@@ -214,6 +214,57 @@ describe.for(VERSIONS)('vite plugin with Vite %s', ([version, build]) => {
     },
   )
 
+  // It has to be the real path, so the plugin can't call it with a made up one
+  test.for(['/', './'])('supports `assetFileNames` that throws for unknown files with base "%s"', async (base) => {
+    const assetFileNames = ({ originalFileNames }: { originalFileNames: string[] }) => {
+      if (originalFileNames[0] && !/^(?:src\/|public\/|index\.html)/.test(originalFileNames[0])) {
+        throw new Error(`Unknown file: ${originalFileNames[0]}`)
+      }
+
+      return 'assets/[name][extname]'
+    }
+    const { emitted } = await run(
+      {},
+      {
+        base,
+        build: { [version.startsWith('7') ? 'rollupOptions' : 'rolldownOptions']: { output: { assetFileNames } } },
+      },
+      {
+        'index.html': `<script type="module" src="/src/theme.js"></script>`,
+        'src/icon.svg': SVG,
+        'src/theme.css': `body { background: url('./icon.svg') }`,
+        'src/theme.js': `import './theme.css'`,
+      },
+    )
+
+    expect(emitted.filter((name) => name.endsWith('.css'))).toHaveLength(1)
+  })
+
+  test.runIf(version === latestVersion)('stamps URLs in CSS if its directory is unknown', async () => {
+    const { dist, emitted } = await run(
+      { patterns: ['^/static/.*'] },
+      {
+        base: './',
+        build: {
+          rolldownOptions: {
+            output: {
+              assetFileNames: ({ originalFileNames }) =>
+                originalFileNames[0]?.endsWith('.svg')
+                  ? 'static/images/[name][extname]'
+                  : 'static/styles/[name][extname]',
+            },
+          },
+        },
+      },
+    )
+    const css = await Promise.all(
+      emitted.filter((name) => name.endsWith('.css')).map((name) => readFile(join(dist, name), 'utf8')),
+    )
+
+    // All images have the same contents, so only one of them is emitted
+    expect(css.join('\n')).toContain(`../images/html.svg${STAMP}`)
+  })
+
   test('stamps chunks that only contain re-exports', async () => {
     const { references } = await run(
       {},

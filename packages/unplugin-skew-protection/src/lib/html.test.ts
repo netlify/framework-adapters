@@ -51,6 +51,19 @@ describe('decorateHtml', () => {
     expect(result).toContain("src='/assets/index-abc.js?nfdpl=abc123'")
   })
 
+  test('decorates URLs that contain an apostrophe', () => {
+    const resolved = assertDefined(resolveOptions({ token: 'abc123' }))
+    const decorate = (html: string) => decorateHtml(html, resolved, compilePatterns(resolved.patterns), PAGE)
+
+    expect(decorate(`<script src="/assets/o'connor.js"></script>`)).toBe(
+      `<script src="/assets/o'connor.js?nfdpl=abc123"></script>`,
+    )
+    // The apostrophe has to stay escaped here, as it would end the attribute otherwise
+    expect(decorate(`<script src='/assets/o&#39;connor.js'></script>`)).toBe(
+      `<script src='/assets/o&#39;connor.js?nfdpl=abc123'></script>`,
+    )
+  })
+
   test('resolves relative URLs against the first <base> with an `href`', () => {
     const resolved = assertDefined(resolveOptions({ patterns: ['^/assets/.*\\.js$'], token: 'abc123' }))
     const decorate = (html: string) => decorateHtml(html, resolved, compilePatterns(resolved.patterns), PAGE)

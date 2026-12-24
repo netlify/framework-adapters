@@ -20,23 +20,37 @@ export function getCssOutputDir(cssName: string, build: ResolvedConfig['build'])
     return posix.join(assetFileNames ? posix.dirname(assetFileNames) : build.assetsDir, posix.dirname(cssName))
   }
 
-  const accessed = { originalFileName: false }
+  // Stops `assetFileNames`, as it can throw errors of its own when it is given a name that isn't the real one
+  const unknownName = new Error('The original file name is unknown')
+  const getOriginalFileNames = (): string[] => {
+    if (rolldownOptions) {
+      throw unknownName
+    }
 
-  const fileName = assetFileNames({
-    type: 'asset',
-    name: cssName,
-    names: [cssName],
-    get originalFileName() {
-      accessed.originalFileName = true
-      return cssName
-    },
-    get originalFileNames() {
-      accessed.originalFileName = true
-      // Vite 7 doesn't pass any either
-      return rolldownOptions ? [cssName] : []
-    },
-    source: '',
-  })
+    // Vite 7 doesn't pass any
+    return []
+  }
 
-  return accessed.originalFileName && rolldownOptions ? undefined : posix.dirname(fileName)
+  try {
+    const fileName = assetFileNames({
+      type: 'asset',
+      name: cssName,
+      names: [cssName],
+      get originalFileName() {
+        return getOriginalFileNames()[0]
+      },
+      get originalFileNames() {
+        return getOriginalFileNames()
+      },
+      source: '',
+    })
+
+    return posix.dirname(fileName)
+  } catch (error) {
+    if (error === unknownName) {
+      return undefined
+    }
+
+    throw error
+  }
 }

@@ -27,6 +27,26 @@ export function createVitePluginHooks(resolved: ResolvedSkewProtectionOptions): 
     config.logger.warn(`[${PLUGIN_NAME}] ${reason} Skew protection is disabled for this build.`)
   }
 
+  // The CDN matches `patterns` against the absolute path, while chunk imports are always relative to their host, and so are
+  // all other URLs with a relative `base`
+  const isProtected = (pathname: string, hostId: string, { base, build }: Pick<ResolvedConfig, 'base' | 'build'>) => {
+    const baseUrl = new URL(base, PLACEHOLDER_ORIGIN)
+    let host = hostId
+
+    if (hostId.endsWith('.css') && !pathname.startsWith('/')) {
+      const cssOutputDir = getCssOutputDir(hostId, build)
+
+      // The CDN ignores the token on paths that don't match, so adding it to too many URLs is better than to too few
+      if (cssOutputDir === undefined) {
+        return true
+      }
+
+      host = posix.join(cssOutputDir, posix.basename(hostId))
+    }
+
+    return matchesAnyPattern(new URL(pathname, new URL(host, baseUrl)).pathname, regexps)
+  }
+
   // Everything that has to run for both the main bundle and worker bundles
   const stampPlugin: Plugin = {
     name: PLUGIN_NAME,
@@ -48,14 +68,7 @@ export function createVitePluginHooks(resolved: ResolvedSkewProtectionOptions): 
         return specifier
       }
 
-      // Chunk imports are always relative to their host, while the CDN matches `patterns` against the absolute path
-      const base = new URL(this.environment.config.base, PLACEHOLDER_ORIGIN)
-      const host = hostId.endsWith('.css')
-        ? posix.join(getCssOutputDir(hostId, this.environment.config.build) ?? '', posix.basename(hostId))
-        : hostId
-      const { pathname } = new URL(specifier.value.pathname, new URL(host, base))
-
-      if (!matchesAnyPattern(pathname, regexps)) {
+      if (!isProtected(specifier.value.pathname, hostId, this.environment.config)) {
         return specifier
       }
 
