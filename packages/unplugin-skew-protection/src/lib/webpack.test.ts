@@ -1,9 +1,11 @@
 import { join } from 'node:path'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
+import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, test } from 'vitest'
 import HtmlWebpackPlugin from 'html-webpack-plugin'
+import MiniCssExtractPlugin from 'mini-css-extract-plugin'
 import webpack, { type Compiler, type Configuration, type Stats } from 'webpack'
 
 import { applySkewProtectionWebpackPlugin } from './webpack.js'
@@ -60,8 +62,8 @@ async function captureRequestedUrls(mainBundle: string): Promise<string[]> {
       createElement: () => ({}),
       getElementsByTagName: () => [],
       head: {
-        appendChild(element: { src?: string }) {
-          return capturedUrls.push(element.src ?? '')
+        appendChild(element: { href?: string; src?: string }) {
+          return capturedUrls.push(element.src ?? element.href ?? '')
         },
       },
     },
@@ -247,6 +249,37 @@ describe('applySkewProtectionWebpackPlugin', () => {
     const capturedUrls = await captureRequestedUrls(mainBundle)
 
     expect(capturedUrls).toEqual([`/assets/${lazyChunkFile}`])
+  })
+
+  test('stamps lazily loaded CSS chunks extracted by mini-css-extract-plugin', async () => {
+    const root = await setupFixture()
+    await writeFile(join(root, 'lazy.js'), `import './lazy.css'\nexport default 'lazy chunk'`)
+    await writeFile(join(root, 'lazy.css'), 'body { color: red }')
+    const resolved = assertDefined(resolveOptions({ paramName: 'nfdpl', token: 'abc123' }))
+
+    await compile({
+      context: root,
+      entry: join(root, 'index.js'),
+      mode: 'production',
+      module: {
+        rules: [
+          { test: /\.css$/, use: [MiniCssExtractPlugin.loader, fileURLToPath(import.meta.resolve('css-loader'))] },
+        ],
+      },
+      optimization: { minimize: false },
+      output: { chunkFilename: 'lazy.js', filename: 'main.js', path: join(root, 'dist'), publicPath: '/assets/' },
+      plugins: [
+        {
+          apply(compiler: Compiler) {
+            applySkewProtectionWebpackPlugin(compiler, resolved)
+          },
+        },
+        new MiniCssExtractPlugin({ chunkFilename: 'lazy.css' }),
+      ],
+    })
+
+    const capturedUrls = await captureRequestedUrls(await readFile(join(root, 'dist', 'main.js'), 'utf8'))
+    expect(capturedUrls.sort()).toEqual(['/assets/lazy.css?nfdpl=abc123', '/assets/lazy.js?nfdpl=abc123'])
   })
 
   test('decorates initial script/link tags emitted by html-webpack-plugin', async () => {

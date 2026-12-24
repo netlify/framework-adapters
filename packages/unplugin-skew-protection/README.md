@@ -9,11 +9,12 @@ don't hit "loading chunk failed" errors (or a CSS/JS mismatch) when a newer depl
 
 ## Bundler support
 
-| Bundler                  | Support                                                                                                                                                                                                    |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rolldown / Rollup / Vite | Stamps lazily-loaded chunks (via `renderChunk`) and initial entry tags — via `transformIndexHtml` on Vite, or any `.html` asset another plugin emits (e.g. `@rollup/plugin-html`) on plain Rollup/Rolldown |
-| Webpack 5                | Stamps lazily-loaded JS/CSS chunks (via a runtime module) and initial entry tags (via `html-webpack-plugin`, if present)                                                                                   |
-| esbuild, Rspack, others  | Not yet supported                                                                                                                                                                                          |
+| Bundler                 | Support                                                                                                                                                           |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vite 7+                 | Stamps every URL that Vite writes into the build: static and dynamic imports, preloads, stylesheets, workers, images, fonts, other assets, and files in `public/` |
+| Rolldown / Rollup       | Stamps static and dynamic imports between chunks, and the entry tags in any `.html` asset another plugin emits (e.g. `@rollup/plugin-html`)                       |
+| Webpack 5               | Stamps lazily-loaded JS/CSS chunks (via a runtime module) and initial entry tags (via `html-webpack-plugin`, if present)                                          |
+| esbuild, Rspack, others | Not yet supported                                                                                                                                                 |
 
 ## Installation
 
@@ -73,22 +74,19 @@ export default {
 
 ## How it works
 
-- **Stamping**: lazily loaded JS chunks (via dynamic `import()`), lazily loaded CSS chunks (webpack only), and the
-  initial `<script>`/`<link>` tags for your entry point, are requested with a deploy-pinning query parameter
-  (`?nfdpl=<token>` by default). This is the only stamping this plugin performs — see "Known limitations" below for
-  what's out of scope.
-  - On Rollup, Rolldown, and Vite (any version), dynamic imports are stamped via the `renderChunk` hook: it rewrites
-    `import(...)` call sites directly in the already-rendered chunk code (using
-    [MagicString](https://github.com/rich-harris/magic-string) to keep sourcemaps accurate), rather than
-    `renderDynamicImport` — Rolldown (the bundler Vite 8+ runs on) never invokes `renderDynamicImport`, so `renderChunk`
-    is used everywhere for one consistent mechanism instead of two.
-  - On plain Rollup/Rolldown (no Vite), initial `<script>`/`<link>` tags are stamped via a `generateBundle` hook
-    (registered with `order: 'post'`, so it runs regardless of plugin registration order) that decorates any `.html`
-    asset already emitted into the bundle — by
-    [`@rollup/plugin-html`](https://github.com/rollup/plugins/tree/master/packages/html) or any similar plugin. It's a
-    no-op if nothing emits an HTML asset. The HTML is parsed with [parse5](https://github.com/inikulin/parse5) (the same
-    mechanism Vite's `transformIndexHtml` handling uses) rather than regular expressions, so text that only looks like a
-    tag — inside a comment, or inside a `<script>` element's own body — is never mistaken for a real one.
+- **Stamping**: a deploy-pinning query parameter (`?nfdpl=<token>` by default) is added to asset URLs.
+  - On Vite 8.5 and later, this uses the
+    [`renderBuiltUrl` plugin hook](https://vite.dev/guide/build#advanced-base-options). Earlier versions don't have that
+    hook, so the `experimental.renderBuiltUrl` config option is used for assets, HTML tags, and preloads, and imports
+    are rewritten in the `generateBundle` hook. In server builds, only asset URLs are stamped, as server chunks are
+    loaded from disk.
+  - On Rollup and Rolldown, imports are rewritten in the rendered chunk code via the `renderChunk` hook, using
+    [MagicString](https://github.com/rich-harris/magic-string) to keep sourcemaps accurate. Entry `<script>`/`<link>`
+    tags are stamped via a `generateBundle` hook (registered with `order: 'post'`, so it runs regardless of plugin
+    registration order) that parses any emitted `.html` asset with [parse5](https://github.com/inikulin/parse5). It's a
+    no-op if nothing emits an HTML asset.
+  - On webpack, a runtime module wraps the functions that return the filenames of lazily-loaded JS/CSS chunks, including
+    those of `mini-css-extract-plugin`.
 - **Manifest**: a `.netlify/v1/skew-protection.json` file is written per the
   [Frameworks API](https://docs.netlify.com/build/frameworks/frameworks-api/), telling Netlify's CDN to treat that query
   parameter as a skew protection token for URLs matching `patterns`.
@@ -98,23 +96,30 @@ development and for sites that haven't provisioned skew protection.
 
 ## Configuration options
 
-| Option      | Type       | Default                                     | Description                                                                                                                                                                                                                                                                                                                |
-| ----------- | ---------- | ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `baseDir`   | `string`   | `process.cwd()`                             | The directory the `.netlify/v1/` folder is written into.                                                                                                                                                                                                                                                                   |
-| `paramName` | `string`   | `'nfdpl'`                                   | The name of the query parameter appended to matching asset URLs to pin them to this deploy. Written into `.netlify/v1/skew-protection.json` as a `query` source.                                                                                                                                                           |
-| `patterns`  | `string[]` | `['.*\\.(js\|mjs\|cjs)$', '.*\\.css$']`     | Written verbatim into `.netlify/v1/skew-protection.json` as the URL paths Netlify's CDN should treat as skew-protected. Also determines which dynamic-import specifiers get stamped (see "Known limitations" — asset types other than JS/CSS are never actually stamped by this plugin, regardless of what's listed here). |
-| `token`     | `string`   | `process.env.NETLIFY_SKEW_PROTECTION_TOKEN` | The skew protection token that identifies the current deploy. Netlify sets this automatically during production builds.                                                                                                                                                                                                    |
+| Option      | Type       | Default                                                                     | Description                                                                                                                                                      |
+| ----------- | ---------- | --------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `baseDir`   | `string`   | `process.cwd()`                                                             | The directory the `.netlify/v1/` folder is written into.                                                                                                         |
+| `paramName` | `string`   | `'nfdpl'`                                                                   | The name of the query parameter appended to matching asset URLs to pin them to this deploy. Written into `.netlify/v1/skew-protection.json` as a `query` source. |
+| `patterns`  | `string[]` | `['.*']` on Vite, `['.*\\.(js\|mjs\|cjs)$', '.*\\.css$']` on other bundlers | Regular expressions matching the URL paths to protect. Determines which URLs are stamped, and is written verbatim into `.netlify/v1/skew-protection.json`.       |
+| `token`     | `string`   | `process.env.NETLIFY_SKEW_PROTECTION_TOKEN`                                 | The skew protection token that identifies the current deploy. Netlify sets this automatically during production builds.                                          |
 
 ## Known limitations
 
-- **Only JS dynamic imports and entry `<script>`/`<link>` tags are stamped.** Images, fonts, and other static assets are
-  never stamped, even if you add matching extensions to `patterns` — there's no hook here that rewrites `<img>` tags,
-  CSS `url(...)` references, `@font-face`, or preload links.
-  [Netlify Frameworks API example](https://docs.netlify.com/build/frameworks/frameworks-api/) includes image extensions
-  alongside `js`/`css`, so if your framework needs those protected too, this plugin doesn't cover that case today.
-- Vite's `import.meta.glob`/preload helper (`__vitePreload`) embeds asset URLs as string literals for CSS and
-  shared-chunk preloads outside of the primary dynamic `import()` target, those are not currently stamped.
-- `renderChunk` operates on already-rendered code and its sourcemap, rather than at codegen time like
-  `renderDynamicImport` did. MagicString produces an accurate map for the edit itself, but this is a slightly less
-  "native" mechanism than a codegen-level hook — see the source comment in `render-chunk.ts` for details.
-- Rspack and esbuild are not yet supported.
+### Vite
+
+- URLs that Vite doesn't process are not stamped, such as `` `${import.meta.env.BASE_URL}logo.svg` `` or a hard-coded
+  `/logo.svg` in JavaScript.
+- The plugin can't be combined with the `experimental.renderBuiltUrl` config option, which some frameworks set. It logs
+  a warning and disables itself in that case. The same applies to `build.chunkImportMap` before Vite 8.5.
+- Tags that a server renders from Vite's `manifest.json` are not stamped, as the manifest contains filenames, not URLs.
+  Add the query parameter to those tags yourself. Otherwise the entry is not protected, and is evaluated twice if a
+  lazily loaded chunk imports from it. Server-rendering the built `index.html` is not affected.
+- With `@vitejs/plugin-legacy`, chunks for legacy browsers are only fully stamped on Vite 8.5 and later, with a version
+  of that plugin that supports the hook.
+- `@netlify/vite-plugin` writes the same `.netlify/v1/skew-protection.json` file when a framework enables skew
+  protection through it. Don't combine the two for such frameworks.
+
+### Rollup, Rolldown and webpack
+
+- Only JS and CSS are stamped, as described under "Bundler support". Images, fonts, and other static assets are not,
+  even if you add matching extensions to `patterns`.

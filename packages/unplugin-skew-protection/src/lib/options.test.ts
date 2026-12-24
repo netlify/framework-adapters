@@ -2,7 +2,7 @@ import { cwd, env } from 'node:process'
 
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 
-import { DEFAULT_PARAM_NAME, DEFAULT_PATTERNS, resolveOptions } from './options.js'
+import { DEFAULT_PARAM_NAME, DEFAULT_PATTERNS, DEFAULT_VITE_PATTERNS, resolveOptions } from './options.js'
 
 describe('resolveOptions', () => {
   const originalToken = env.NETLIFY_SKEW_PROTECTION_TOKEN
@@ -63,6 +63,11 @@ describe('resolveOptions', () => {
       patterns: DEFAULT_PATTERNS,
       token: 'abc',
     })
+  })
+
+  test('applies the given default patterns only when none are configured', () => {
+    expect(resolveOptions({ token: 'abc' }, DEFAULT_VITE_PATTERNS)?.patterns).toEqual(DEFAULT_VITE_PATTERNS)
+    expect(resolveOptions({ patterns: ['x'], token: 'abc' }, DEFAULT_VITE_PATTERNS)?.patterns).toEqual(['x'])
   })
 
   test('throws a clear error when a pattern is not a valid regular expression', () => {

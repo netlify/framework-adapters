@@ -9,7 +9,7 @@ const PLUGIN_NAME = 'netlify-skew-protection'
 
 /**
  * Applies skew protection to a webpack compiler:
- * - wraps the chunk-loading filename functions (`__webpack_require__.u`/`.k`) so lazily
+ * - wraps the chunk-loading filename functions (`__webpack_require__.u`/`.k`/`.miniCssF`) so lazily
  *   loaded JS/CSS chunks are requested with the deploy-pinning query parameter
  * - decorates the initial `<script>`/`<link>` tags emitted by html-webpack-plugin, if present
  */
@@ -72,6 +72,15 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
   const suffix = `?${resolved.paramName}=${encodeURIComponent(resolved.token)}`
   const patternsLiteral = `[${regexps.map(String).join(', ')}]`
 
+  const { RuntimeGlobals } = compiler.webpack
+  const filenameFunctions = [
+    RuntimeGlobals.getChunkScriptFilename,
+    // Only used by webpack's built-in CSS support (`experiments.css`)
+    RuntimeGlobals.getChunkCssFilename,
+    // `mini-css-extract-plugin` has its own equivalent
+    `${RuntimeGlobals.require}.miniCssF`,
+  ]
+
   class SkewProtectionRuntimeModule extends compiler.webpack.RuntimeModule {
     constructor() {
       super('netlify skew protection', compiler.webpack.RuntimeModule.STAGE_ATTACH)
@@ -89,28 +98,19 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
           'return false;',
         ]),
         '}',
-        `if (typeof ${compiler.webpack.RuntimeGlobals.getChunkScriptFilename} === "function") {`,
-        compiler.webpack.Template.indent([
-          `var __netlifyOrigChunkScriptFilename__ = ${compiler.webpack.RuntimeGlobals.getChunkScriptFilename};`,
-          `${compiler.webpack.RuntimeGlobals.getChunkScriptFilename} = function (chunkId) {`,
+        ...filenameFunctions.flatMap((filenameFunction, index) => [
+          `if (typeof ${filenameFunction} === "function") {`,
           compiler.webpack.Template.indent([
-            'var filename = __netlifyOrigChunkScriptFilename__(chunkId);',
-            'return __netlifySkewMatches__(filename) ? filename + __netlifySkewSuffix__ : filename;',
+            `var __netlifyOrigFilename${String(index)}__ = ${filenameFunction};`,
+            `${filenameFunction} = function (chunkId) {`,
+            compiler.webpack.Template.indent([
+              `var filename = __netlifyOrigFilename${String(index)}__(chunkId);`,
+              'return __netlifySkewMatches__(filename) ? filename + __netlifySkewSuffix__ : filename;',
+            ]),
+            '};',
           ]),
-          '};',
+          '}',
         ]),
-        '}',
-        `if (typeof ${compiler.webpack.RuntimeGlobals.getChunkCssFilename} === "function") {`,
-        compiler.webpack.Template.indent([
-          `var __netlifyOrigChunkCssFilename__ = ${compiler.webpack.RuntimeGlobals.getChunkCssFilename};`,
-          `${compiler.webpack.RuntimeGlobals.getChunkCssFilename} = function (chunkId) {`,
-          compiler.webpack.Template.indent([
-            'var filename = __netlifyOrigChunkCssFilename__(chunkId);',
-            'return __netlifySkewMatches__(filename) ? filename + __netlifySkewSuffix__ : filename;',
-          ]),
-          '};',
-        ]),
-        '}',
       ])
     }
   }
@@ -127,12 +127,13 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
       compilation.addRuntimeModule(chunk, new SkewProtectionRuntimeModule())
     }
 
-    compilation.hooks.runtimeRequirementInTree
-      .for(compiler.webpack.RuntimeGlobals.getChunkScriptFilename)
-      .tap(PLUGIN_NAME, patchChunk)
-
-    compilation.hooks.runtimeRequirementInTree
-      .for(compiler.webpack.RuntimeGlobals.getChunkCssFilename)
-      .tap(PLUGIN_NAME, patchChunk)
+    for (const requirement of [
+      RuntimeGlobals.getChunkScriptFilename,
+      RuntimeGlobals.getChunkCssFilename,
+      // What `mini-css-extract-plugin` itself taps into to add its runtime
+      RuntimeGlobals.ensureChunkHandlers,
+    ]) {
+      compilation.hooks.runtimeRequirementInTree.for(requirement).tap(PLUGIN_NAME, patchChunk)
+    }
   })
 }
