@@ -60,6 +60,7 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
 
     const [imports] = parse(code)
     let magicString: MagicString | undefined
+    let chunkFileNames: string[] | undefined
 
     for (const imp of imports) {
       // Static imports of emitted chunks are stamped too. Those chunks may also have a modulepreload
@@ -86,14 +87,18 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
         continue
       }
 
-      const sharedFileName = getSharedFileName(target, Object.keys(chunks))
-      const isShared = targetChunk.isEntry && matchesAnyPattern(`/${sharedFileName}`, regexps)
-      const url = isShared ? posix.join(posix.dirname(specifierPath), posix.basename(sharedFileName)) : specifierPath
-      const stamped = appendQueryParam(
-        `${url.startsWith('.') ? url : `./${url}`}${suffix}`,
-        resolved.paramName,
-        resolved.token,
-      )
+      let url = specifierPath
+      let isProtected = true
+
+      if (targetChunk.isEntry) {
+        chunkFileNames ??= Object.keys(chunks)
+        const sharedFileName = getSharedFileName(target, chunkFileNames)
+        url = posix.join(posix.dirname(specifierPath), posix.basename(sharedFileName))
+        isProtected = matchesAnyPattern(`/${sharedFileName}`, regexps)
+      }
+
+      const newSpecifier = `${url.startsWith('.') ? url : `./${url}`}${suffix}`
+      const stamped = isProtected ? appendQueryParam(newSpecifier, resolved.paramName, resolved.token) : newSpecifier
 
       // Dynamic import() ranges include the quotes, but static import ranges only cover the
       // specifier. Expand the range to include the quotes so we replace the whole string instead

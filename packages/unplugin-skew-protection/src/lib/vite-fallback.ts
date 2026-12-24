@@ -54,17 +54,23 @@ export function createViteFallback(resolved: ResolvedSkewProtectionOptions, rege
     }
 
     const hostDir = hostType === 'css' && build ? getCssOutputDir(hostId, build) : posix.dirname(hostId)
-    const relative = posix.relative(hostDir, filename)
-    const url = stamp(
-      (relative.startsWith('.') ? relative : `./${relative}`).replace(/^[^?#]*/, (path) => encodeURI(path)),
-    )
 
+    // Leave the URL to Vite, as one without the token is better than one that doesn't work
+    if (hostDir === undefined) {
+      return undefined
+    }
+
+    const relative = posix.relative(hostDir, filename)
+    const url = stamp(relative.startsWith('.') ? relative : `./${relative}`)
+
+    // Vite encodes the path itself
     if (hostType !== 'js') {
       return url
     }
 
     const scriptUrl = getScriptUrlExpression(formats.get(hostId))
-    return scriptUrl ? { runtime: `new URL(${JSON.stringify(url)}, ${scriptUrl}).href` } : undefined
+    const encodedUrl = url.replace(/^[^?#]*/, (path) => encodeURI(path))
+    return scriptUrl ? { runtime: `new URL(${JSON.stringify(encodedUrl)}, ${scriptUrl}).href` } : undefined
   }
 
   return {

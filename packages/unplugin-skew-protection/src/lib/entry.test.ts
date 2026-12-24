@@ -45,6 +45,7 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
     entryFileNames: string,
     sourcemap: boolean | 'inline' = false,
     entries: Record<string, string> = {},
+    patterns?: string[],
   ) {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'skew-protection-entry-')))
     roots.push(root)
@@ -61,7 +62,7 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
       external: ['some-package/external.js'],
       input: ['main.js', ...Object.keys(entries)].map((name) => join(root, name)),
     }
-    const options = { baseDir: root, token: 'abc123' }
+    const options = { baseDir: root, patterns, token: 'abc123' }
     const output = { dir: join(root, 'dist'), entryFileNames, format: 'es', sourcemap } as const
 
     if (bundler === 'rollup') {
@@ -105,5 +106,11 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
     expect(result).toEqual({ default: 'default export', external: 'external', isSameStore: true, runs: 1 })
     expect(names).toContain('main-shared2.js')
     expect(await readFile(join(dist, 'main-shared.js'), 'utf8')).toContain('user entry')
+  })
+
+  // `CHECK` loads the entry without the token, like the HTML of a page that doesn't get stamped
+  test('evaluates the entry once when `patterns` do not match the shared file', async () => {
+    const { result } = await run('[name].js', false, {}, ['^/(main|lazy)\\.js$'])
+    expect(result).toEqual({ default: 'default export', external: 'external', isSameStore: true, runs: 1 })
   })
 })

@@ -51,7 +51,7 @@ export function createVitePluginHooks(resolved: ResolvedSkewProtectionOptions): 
       // Chunk imports are always relative to their host, while the CDN matches `patterns` against the absolute path
       const base = new URL(this.environment.config.base, PLACEHOLDER_ORIGIN)
       const host = hostId.endsWith('.css')
-        ? posix.join(getCssOutputDir(hostId, this.environment.config.build), posix.basename(hostId))
+        ? posix.join(getCssOutputDir(hostId, this.environment.config.build) ?? '', posix.basename(hostId))
         : hostId
       const { pathname } = new URL(specifier.value.pathname, new URL(host, base))
 

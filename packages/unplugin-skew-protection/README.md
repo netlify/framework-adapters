@@ -126,6 +126,9 @@ Patterns are matched against the full path, so include `base` if you have config
 - Tags that a server renders from Vite's `manifest.json` are not stamped, as the manifest contains filenames, not URLs.
   Add the query parameter to those tags yourself. Otherwise the entry is not protected, and is evaluated twice if a
   lazily loaded chunk imports from it. Server-rendering the built `index.html` is not affected.
+- On Vite 8.0 to 8.4 with a relative `base` (such as `./`), images and fonts in CSS don't get the token if
+  `assetFileNames` is a function that uses `originalFileName` or `originalFileNames`. They still load, but are not
+  protected.
 - With `@vitejs/plugin-legacy`, chunks for legacy browsers are only fully stamped on Vite 8.5 and later, with a version
   of that plugin that supports the hook.
 - `@netlify/vite-plugin` writes the same `.netlify/v1/skew-protection.json` file when a framework enables skew

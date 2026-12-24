@@ -1,6 +1,6 @@
 import { posix } from 'node:path'
 
-import { appendQueryParam, compilePatterns } from './patterns.js'
+import { appendQueryParam, compilePatterns, matchesAnyPattern } from './patterns.js'
 import { decorateHtml } from './html.js'
 import { createRenderChunk, getSharedFileName, type RenderChunkHook } from './render-chunk.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
@@ -53,7 +53,13 @@ function createGenerateBundleHook(resolved: ResolvedSkewProtectionOptions): Gene
         // `renderChunk` has pointed other chunks to this file if they import from the entry
         if (chunk.isEntry && chunks.some(({ code }) => code.includes(posix.basename(sharedFileName)))) {
           this.emitFile({ fileName: sharedFileName, source: chunk.code, type: 'asset' })
-          chunk.code = createEntryFacade(chunk, sharedFileName, resolved)
+          // Has to be the same URL as in `renderChunk`, as the entry would be evaluated twice otherwise
+          const url = `./${posix.basename(sharedFileName)}`
+          const isProtected = matchesAnyPattern(`/${sharedFileName}`, regexps)
+          chunk.code = createEntryFacade(
+            chunk,
+            isProtected ? appendQueryParam(url, resolved.paramName, resolved.token) : url,
+          )
         }
       }
 
@@ -67,12 +73,8 @@ function createGenerateBundleHook(resolved: ResolvedSkewProtectionOptions): Gene
   }
 }
 
-function createEntryFacade(
-  { code, exports }: OutputChunk,
-  sharedFileName: string,
-  { paramName, token }: ResolvedSkewProtectionOptions,
-): string {
-  const specifier = JSON.stringify(appendQueryParam(`./${posix.basename(sharedFileName)}`, paramName, token))
+function createEntryFacade({ code, exports }: OutputChunk, url: string): string {
+  const specifier = JSON.stringify(url)
   const [hashbang] = /^#!.*\n/.exec(code) ?? ['']
   const lines = [`export * from ${specifier};`]
 

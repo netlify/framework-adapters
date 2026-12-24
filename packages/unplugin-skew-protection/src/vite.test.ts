@@ -164,6 +164,56 @@ describe.for(VERSIONS)('vite plugin with Vite %s', ([version, build]) => {
     expect(urls.filter((url) => !url.includes(STAMP))).toEqual([])
   })
 
+  test.for(['/', './'])('encodes filenames once with base "%s"', async (base) => {
+    const { dist, emitted } = await run(
+      {},
+      { base },
+      {
+        'entry.css': `body { background: url('/logo mark.svg') }`,
+        'entry.js': `import './entry.css'\nimport logo from '/logo mark.svg'\nconsole.log(logo)`,
+        'index.html': `<link rel="icon" href="/logo mark.svg"><script type="module" src="/entry.js"></script>`,
+        'public/logo mark.svg': SVG,
+      },
+    )
+
+    for (const extension of ['.css', '.html', '.js']) {
+      const code = await Promise.all(
+        emitted
+          .filter((name) => name.endsWith(extension) && !name.includes('worker'))
+          .map((name) => readFile(join(dist, name), 'utf8')),
+      )
+      expect(code.join('\n')).toMatch(/logo(?:%20| )mark\.svg\?nfdpl=abc123/)
+      expect(code.join('\n')).not.toContain('%2520')
+    }
+  })
+
+  // Vite 8 passes the original file name to `assetFileNames`, but the plugin can't know it
+  // Vite 7 doesn't pass it for stylesheets, so its own URLs don't work either
+  test.runIf(!version.startsWith('7'))(
+    'emits working URLs when `assetFileNames` depends on the original file name',
+    async () => {
+      const assetFileNames = ({ originalFileNames }: { originalFileNames: string[] }) =>
+        originalFileNames[0]?.startsWith('src/') ? 'static/files/[name][extname]' : 'assets/[name][extname]'
+      const { dist, emitted } = await run(
+        {},
+        {
+          base: './',
+          build: { rolldownOptions: { output: { assetFileNames } } },
+        },
+        {
+          'index.html': `<script type="module" src="/src/theme.js"></script>`,
+          'src/icon.svg': SVG,
+          'src/theme.css': `body { background: url('./icon.svg') }`,
+          'src/theme.js': `import './theme.css'`,
+        },
+      )
+      const name = emitted.map((file) => file.replace(/\\/g, '/')).find((file) => file.endsWith('.css')) ?? ''
+      const [, url = ''] = /url\(["']?([^"')?]+)/.exec(await readFile(join(dist, name), 'utf8')) ?? []
+
+      expect(emitted.map((file) => file.replace(/\\/g, '/'))).toContain(posix.join(posix.dirname(name), url))
+    },
+  )
+
   test('stamps chunks that only contain re-exports', async () => {
     const { references } = await run(
       {},
