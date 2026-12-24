@@ -91,8 +91,8 @@ export default {
   [Frameworks API](https://docs.netlify.com/build/frameworks/frameworks-api/), telling Netlify's CDN to treat that query
   parameter as a skew protection token for URLs matching `patterns`.
 
-The plugin is a **no-op** everywhere (all bundlers) when no token is available, so it's safe to leave enabled for local
-development and for sites that haven't provisioned skew protection.
+The plugin does nothing when there is no token, so it's safe to leave enabled for local development. Netlify provides a
+token for each deploy, so builds that aren't part of one, such as `netlify build` on your machine, don't have it.
 
 ## Configuration options
 
