@@ -1,7 +1,7 @@
 import { type Page } from '@playwright/test'
 
-import { type Fixture } from './support/deploy-to-netlify'
-import { expect, test } from './support/fixtures'
+import { type Fixture } from './support/deploy-to-netlify.js'
+import { expect, test } from './support/fixtures.js'
 
 const CACHE_STORE_DELAY_BUFFER_MS = 5000
 const CACHE_STATUS_SERVED_FROM_EDGE = /^"Netlify Edge"; [a-z0-9=; -]+$/

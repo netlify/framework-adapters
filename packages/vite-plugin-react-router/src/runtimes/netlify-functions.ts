@@ -4,8 +4,11 @@
 import type { ServerBuild } from 'react-router'
 import type { Context as NetlifyContext } from '@netlify/functions'
 
-import { createNetlifyRequestHandler, type RequestHandler as RequestHandlerType } from '../lib/handler'
-import { createNetlifyRouterContext, type GetLoadContextFunction as GetLoadContextFunctionType } from '../lib/context'
+import { createNetlifyRequestHandler, type RequestHandler as RequestHandlerType } from '../lib/handler.js'
+import {
+  createNetlifyRouterContext,
+  type GetLoadContextFunction as GetLoadContextFunctionType,
+} from '../lib/context.js'
 
 // Augment the user's `AppLoadContext` to include Netlify context fields
 // This is the recommended approach: https://reactrouter.com/upgrading/remix#9-update-types-for-apploadcontext.

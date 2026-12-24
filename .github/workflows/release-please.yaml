@@ -82,6 +82,15 @@ jobs:
             npm publish packages/vite-plugin/ --provenance --access=public
           fi
       - if:
+          ${{ steps.release.outputs['packages/vite-plugin-react-router--release_created'] || github.event_name ==
+          'workflow_dispatch' }}
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            npm publish packages/vite-plugin-react-router/ --provenance --access=public || true
+          else
+            npm publish packages/vite-plugin-react-router/ --provenance --access=public
+          fi
+      - if:
           ${{ steps.release.outputs['packages/vite-plugin-tanstack-start--release_created'] || github.event_name ==
           'workflow_dispatch' }}
         run: |

@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process'
 import { writeFile, copyFile, mkdir, mkdtemp, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { URL, fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { cpus } from 'os'
@@ -53,19 +53,16 @@ const prepareFixture = async (fixtureName: string, options: DeployFixtureOptions
   const src = fileURLToPath(new URL(`../fixtures/${fixtureName}`, import.meta.url))
   await copyFixture(src, isolatedFixtureRoot)
 
-  await prepareDeps(isolatedFixtureRoot, resolve('.', 'packages'), options.overrides ?? {})
+  await prepareDeps(isolatedFixtureRoot, PACKAGES_DIR, options.overrides ?? {})
 
   await run('git', ['init'], isolatedFixtureRoot)
 
   return isolatedFixtureRoot
 }
 
-const packages = [
-  { name: '@netlify/remix-adapter', dirName: 'remix-adapter' },
-  { name: '@netlify/remix-edge-adapter', dirName: 'remix-edge-adapter' },
-  { name: '@netlify/remix-runtime', dirName: 'remix-runtime' },
-  { name: '@netlify/vite-plugin-react-router', dirName: 'vite-plugin-react-router' },
-]
+const PACKAGES_DIR = fileURLToPath(new URL('../../../../', import.meta.url))
+
+const packages = [{ name: '@netlify/vite-plugin-react-router', dirName: 'vite-plugin-react-router' }]
 
 /**
  * Inject the current revision of this repo's packages into the fixture.
@@ -92,7 +89,8 @@ const prepareDeps = async (
         ['pack', '--json', '--ignore-scripts', '--pack-destination', cwd],
         join(packagesAbsoluteDir, pkg.dirName),
       )
-      const [{ filename }] = JSON.parse(stdout)
+      // An array of packed packages, or as of npm 12 an object keyed by package name
+      const [{ filename }] = Object.values(JSON.parse(stdout) as Record<string, { filename: string }>)
       // Ensure that even a transitive dependency on this package is overridden.
       overrides[pkg.name] = `file:${filename}`
     }
