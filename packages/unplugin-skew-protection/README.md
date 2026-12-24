@@ -24,8 +24,7 @@ npm install -D @netlify/unplugin-skew-protection
 
 ## Usage
 
-Each bundler has its own entry point (`rolldown`, `rollup`, `vite`, `webpack`), so you only pull in the code for the
-bundler you're actually using:
+Each bundler has its own entry point (`rolldown`, `rollup`, `vite`, `webpack`):
 
 ### Rollup
 
