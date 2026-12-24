@@ -8,7 +8,8 @@ export default defineConfig([
     entry: ['src/main.ts'],
     outDir: 'dist',
     format: ['esm'],
-    dts: true,
+    // Inline the config types, so they needn't be dependencies.
+    dts: { resolve: ['@netlify/edge-functions', '@netlify/functions', '@netlify/server', '@netlify/types'] },
     splitting: false,
     watch: argv.includes('--watch'),
     platform: 'node',

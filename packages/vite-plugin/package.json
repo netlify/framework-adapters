@@ -1,6 +1,6 @@
 {
   "name": "@netlify/vite-plugin",
-  "version": "3.0.1",
+  "version": "3.2.0",
   "description": "Vite plugin with a local emulation of the Netlify environment",
   "type": "module",
   "engines": {
@@ -37,8 +37,12 @@
   },
   "author": "Netlify Inc.",
   "devDependencies": {
+    "@netlify/edge-functions": "^4.0.4",
     "@netlify/framework-adapters-test-utils": "*",
+    "@netlify/functions": "^6.2.0",
+    "@netlify/server": "^0.1.6",
     "@types/node": "^20.19.43",
+    "@vitejs/deployment-metadata-types": "^0.1.1",
     "normalize-package-data": "^8.0.0",
     "playwright": "^1.61.0",
     "tsup": "^8.5.1",
