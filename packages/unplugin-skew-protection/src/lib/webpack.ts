@@ -3,7 +3,7 @@ import { join } from 'node:path'
 
 import type { Chunk, Compilation, Compiler } from 'webpack'
 
-import { appendQueryParam, compilePatterns, shouldStampPageUrl } from './patterns.js'
+import { appendQueryParam, compilePatterns, serializeQueryParam, shouldStampPageUrl } from './patterns.js'
 import type { HtmlPage } from './html.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
@@ -110,7 +110,7 @@ function loadsChunksFromDisk(chunk: Chunk, compilation: Compilation): boolean {
 // CDN does, ensuring patterns only stamp the chunks they actually match.
 
 function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
-  const parameter = `${resolved.paramName}=${encodeURIComponent(resolved.token)}`
+  const parameter = serializeQueryParam(resolved.paramName, resolved.token)
   const patternsLiteral = `[${regexps.map(String).join(', ')}]`
 
   const { RuntimeGlobals } = compiler.webpack

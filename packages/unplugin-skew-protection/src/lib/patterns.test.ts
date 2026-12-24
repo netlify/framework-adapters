@@ -30,6 +30,10 @@ describe('appendQueryParam', () => {
     expect(appendQueryParam('/assets/app.js', 'nfdpl', 'a b&c')).toBe('/assets/app.js?nfdpl=a%20b%26c')
   })
 
+  test('encodes the parameter name', () => {
+    expect(appendQueryParam('/assets/app.js', 'deploy&id', 'abc')).toBe('/assets/app.js?deploy%26id=abc')
+  })
+
   test('inserts before a URL fragment when the URL has no query string', () => {
     expect(appendQueryParam('/assets/app.js#foo', 'nfdpl', 'abc')).toBe('/assets/app.js?nfdpl=abc#foo')
   })
@@ -48,6 +52,10 @@ describe('hasQueryParam', () => {
     expect(hasQueryParam('/assets/app.js?nfdpl=abc123', 'nfdpl', 'abc123')).toBe(true)
     expect(hasQueryParam('/assets/app.js?v=1&nfdpl=abc123', 'nfdpl', 'abc123')).toBe(true)
     expect(hasQueryParam('/assets/app.js?nfdpl=abc123#foo', 'nfdpl', 'abc123')).toBe(true)
+  })
+
+  test('finds a parameter with an encoded name', () => {
+    expect(hasQueryParam('/assets/app.js?deploy%26id=abc123', 'deploy&id', 'abc123')).toBe(true)
   })
 
   test('returns false when the marker only appears inside another parameter value', () => {

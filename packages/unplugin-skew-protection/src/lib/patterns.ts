@@ -6,7 +6,11 @@ export function appendQueryParam(url: string, paramName: string, token: string):
   const base = hashIndex === -1 ? url : url.slice(0, hashIndex)
   const fragment = hashIndex === -1 ? '' : url.slice(hashIndex)
   const separator = base.includes('?') ? '&' : '?'
-  return `${base}${separator}${paramName}=${encodeURIComponent(token)}${fragment}`
+  return `${base}${separator}${serializeQueryParam(paramName, token)}${fragment}`
+}
+
+export function serializeQueryParam(paramName: string, token: string): string {
+  return `${encodeURIComponent(paramName)}=${encodeURIComponent(token)}`
 }
 
 export function compilePatterns(patterns: string[]): RegExp[] {
@@ -32,7 +36,7 @@ export function hasQueryParam(url: string, paramName: string, token: string): bo
     return false
   }
 
-  const target = `${paramName}=${encodeURIComponent(token)}`
+  const target = serializeQueryParam(paramName, token)
 
   return base
     .slice(queryIndex + 1)
@@ -47,16 +51,17 @@ export function hasQueryParam(url: string, paramName: string, token: string): bo
  */
 export function shouldStampPageUrl(
   url: string,
-  { fileName, files }: { fileName: string; files: string[] },
+  { baseHref = '', fileName, files }: { baseHref?: string; fileName: string; files: string[] },
   regexps: RegExp[],
 ): boolean {
   const pageUrl = new URL(fileName, PLACEHOLDER_ORIGIN)
+  const baseUrl = URL.canParse(baseHref, pageUrl) ? new URL(baseHref, pageUrl) : pageUrl
 
-  if (!URL.canParse(url, pageUrl)) {
+  if (!URL.canParse(url, baseUrl)) {
     return false
   }
 
-  const { origin, pathname } = new URL(url, pageUrl)
+  const { origin, pathname } = new URL(url, baseUrl)
   const isOwnFile = () => files.some((file) => pathname.endsWith(`/${encodeURI(file.replace(/[?#].*$/s, ''))}`))
 
   return (origin === PLACEHOLDER_ORIGIN || isOwnFile()) && matchesAnyPattern(pathname, regexps)

@@ -41,7 +41,11 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
     await Promise.all(roots.splice(0).map((root) => rm(root, { force: true, recursive: true })))
   })
 
-  async function run(entryFileNames: string, sourcemap: boolean | 'inline' = false) {
+  async function run(
+    entryFileNames: string,
+    sourcemap: boolean | 'inline' = false,
+    entries: Record<string, string> = {},
+  ) {
     const root = await realpath(await mkdtemp(join(tmpdir(), 'skew-protection-entry-')))
     roots.push(root)
 
@@ -49,11 +53,14 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
     await writeFile(join(root, 'node_modules/some-package/package.json'), '{ "type": "module" }')
     await writeFile(join(root, 'node_modules/some-package/external.js'), `export const external = 'external'`)
 
-    for (const [name, contents] of Object.entries({ ...FILES, 'check.js': CHECK })) {
+    for (const [name, contents] of Object.entries({ ...FILES, ...entries, 'check.js': CHECK })) {
       await writeFile(join(root, name), contents)
     }
 
-    const input = { external: ['some-package/external.js'], input: join(root, 'main.js') }
+    const input = {
+      external: ['some-package/external.js'],
+      input: ['main.js', ...Object.keys(entries)].map((name) => join(root, name)),
+    }
     const options = { baseDir: root, token: 'abc123' }
     const output = { dir: join(root, 'dist'), entryFileNames, format: 'es', sourcemap } as const
 
@@ -90,5 +97,13 @@ describe.for(['rollup', 'rolldown'] as const)('entries that lazy chunks import f
     expect(names).toContain('main-shared.js')
     expect(position).toMatchObject({ line: 7, source: expect.stringMatching(/main\.js$/) as string })
     expect(await readFile(join(dist, 'main.js'), 'utf8')).not.toContain('sourceMappingURL')
+  })
+
+  test('does not overwrite an entry that has the name of the shared file', async () => {
+    const { dist, names, result } = await run('[name].js', false, { 'main-shared.js': `console.log('user entry')` })
+
+    expect(result).toEqual({ default: 'default export', external: 'external', isSameStore: true, runs: 1 })
+    expect(names).toContain('main-shared2.js')
+    expect(await readFile(join(dist, 'main-shared.js'), 'utf8')).toContain('user entry')
   })
 })

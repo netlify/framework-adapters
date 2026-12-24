@@ -8,6 +8,8 @@ type Node = DefaultTreeAdapterMap['node']
 type Element = DefaultTreeAdapterMap['element']
 
 export interface HtmlPage {
+  /** The `href` of the page's `<base>` element, if any */
+  baseHref?: string
   /** Path of the page, relative to the output directory */
   fileName: string
   /** Every file in the build, relative to the output directory */
@@ -51,13 +53,14 @@ export function decorateHtml(
 ): string {
   const document = parse(html, { sourceCodeLocationInfo: true })
   const magicString = new MagicString(html)
+  const pageWithBase = { ...page, baseHref: findBaseHref(document) }
 
   function visit(node: Node) {
     if ('tagName' in node) {
       if (node.tagName === 'script') {
-        decorateAttribute(html, node, 'src', resolved, regexps, page, magicString)
+        decorateAttribute(html, node, 'src', resolved, regexps, pageWithBase, magicString)
       } else if (node.tagName === 'link') {
-        decorateAttribute(html, node, 'href', resolved, regexps, page, magicString)
+        decorateAttribute(html, node, 'href', resolved, regexps, pageWithBase, magicString)
       }
     }
 
@@ -70,6 +73,25 @@ export function decorateHtml(
 
   visit(document)
   return magicString.toString()
+}
+
+// Browsers only use the first `<base>` that has an `href`
+function findBaseHref(node: Node): string | undefined {
+  if ('tagName' in node && node.tagName === 'base') {
+    return node.attrs.find(({ name }) => name === 'href')?.value
+  }
+
+  if ('childNodes' in node) {
+    for (const child of node.childNodes) {
+      const href = findBaseHref(child)
+
+      if (href !== undefined) {
+        return href
+      }
+    }
+  }
+
+  return undefined
 }
 
 function escapeAttributeValue(value: string, quote: string): string {

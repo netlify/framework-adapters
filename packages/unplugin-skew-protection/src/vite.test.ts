@@ -1,6 +1,6 @@
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, posix } from 'node:path'
 
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping'
 import { build as buildLatest, createLogger, type InlineConfig, version as latestVersion } from 'vite'
@@ -136,6 +136,56 @@ describe.for(VERSIONS)('vite plugin with Vite %s', ([version, build]) => {
 
     expect(references.length).toBeGreaterThan(0)
     expect(references.filter(({ file, stamped }) => stamped !== file.endsWith('.js'))).toEqual([])
+  })
+
+  test.for([
+    ['string', 'static/files/[name]-[hash][extname]'],
+    ['function', () => 'static/files/[name]-[hash][extname]'],
+  ] as const)('stamps URLs in CSS with a relative base and `assetFileNames` as a %s', async ([, assetFileNames]) => {
+    const { dist, emitted } = await run(
+      { patterns: ['^/static/files/.*'] },
+      {
+        base: './',
+        build: { [version.startsWith('7') ? 'rollupOptions' : 'rolldownOptions']: { output: { assetFileNames } } },
+      },
+    )
+    const urls: string[] = []
+
+    for (const name of emitted.filter((file) => file.endsWith('.css'))) {
+      for (const [, url = ''] of (await readFile(join(dist, name), 'utf8')).matchAll(/url\(["']?([^"')]+)/g)) {
+        urls.push(url)
+        expect(emitted.map((file) => file.replace(/\\/g, '/'))).toContain(
+          posix.join(posix.dirname(name.replace(/\\/g, '/')), url.replace(/[?#].*/, '')),
+        )
+      }
+    }
+
+    expect(urls.length).toBeGreaterThanOrEqual(3)
+    expect(urls.filter((url) => !url.includes(STAMP))).toEqual([])
+  })
+
+  test('stamps chunks that only contain re-exports', async () => {
+    const { references } = await run(
+      {},
+      {},
+      {
+        'entry.js': `import { other } from './vendor.js'\nimport('./lazy.js').then((m) => console.log(m.vendor, other))`,
+        'lazy.js': `export { vendor } from './vendor.js'`,
+        'vendor.js': `export const vendor = 'vendor'\nexport const other = 'other'`,
+      },
+    )
+
+    expect(references.filter(({ stamped }) => !stamped)).toEqual([])
+  })
+
+  test('encodes the token once', async () => {
+    const { dist, emitted } = await run({ token: 'a/b' }, { base: './' })
+    const code = await Promise.all(
+      emitted.filter((name) => /\.(js|css|html)$/.test(name)).map((name) => readFile(join(dist, name), 'utf8')),
+    )
+
+    expect(code.join('\n')).toContain('?nfdpl=a%2Fb')
+    expect(code.join('\n')).not.toContain('a%252Fb')
   })
 
   test('preserves worker plugins configured by the user', async () => {

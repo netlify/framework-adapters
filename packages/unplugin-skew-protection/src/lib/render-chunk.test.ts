@@ -185,4 +185,11 @@ describe('createRenderChunk', () => {
 
     expect(result.code).toBe(`import { a } from "./entry-shared.js?nfdpl=abc123"`)
   })
+
+  test('stamps chunks that only contain re-exports', async () => {
+    const resolved = assertDefined(resolveOptions({ token: 'abc123' }))
+    const result = assertDefined(await createRenderChunk(resolved)(`export { a } from './lazy.js'`))
+
+    expect(result.code).toBe(`export { a } from "./lazy.js?nfdpl=abc123"`)
+  })
 })

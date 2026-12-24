@@ -1,7 +1,10 @@
+import { posix } from 'node:path'
+
 import type { Plugin, ResolvedConfig } from 'vite'
 
 import { compilePatterns, matchesAnyPattern, PLACEHOLDER_ORIGIN } from './patterns.js'
 import { createViteFallback } from './vite-fallback.js'
+import { getCssOutputDir } from './vite-css.js'
 import { writeManifest } from './manifest.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
@@ -47,7 +50,10 @@ export function createVitePluginHooks(resolved: ResolvedSkewProtectionOptions): 
 
       // Chunk imports are always relative to their host, while the CDN matches `patterns` against the absolute path
       const base = new URL(this.environment.config.base, PLACEHOLDER_ORIGIN)
-      const { pathname } = new URL(specifier.value.pathname, new URL(hostId, base))
+      const host = hostId.endsWith('.css')
+        ? posix.join(getCssOutputDir(hostId, this.environment.config.build), posix.basename(hostId))
+        : hostId
+      const { pathname } = new URL(specifier.value.pathname, new URL(host, base))
 
       if (!matchesAnyPattern(pathname, regexps)) {
         return specifier

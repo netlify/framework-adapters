@@ -51,6 +51,25 @@ describe('decorateHtml', () => {
     expect(result).toContain("src='/assets/index-abc.js?nfdpl=abc123'")
   })
 
+  test('resolves relative URLs against the first <base> with an `href`', () => {
+    const resolved = assertDefined(resolveOptions({ patterns: ['^/assets/.*\\.js$'], token: 'abc123' }))
+    const decorate = (html: string) => decorateHtml(html, resolved, compilePatterns(resolved.patterns), PAGE)
+    const script = '<script src="app.js"></script>'
+
+    expect(decorate(`<base target="_blank"><base href="/assets/"><base href="/other/">${script}`)).toContain(
+      'src="app.js?nfdpl=abc123"',
+    )
+    expect(decorate(script)).toContain('src="app.js"')
+    expect(decorate(`<base href="https://cdn.example.com/assets/">${script}`)).toContain('src="app.js"')
+  })
+
+  test('does not throw on malformed characters', () => {
+    const resolved = assertDefined(resolveOptions({ token: 'abc123' }))
+    const html = '<p>\uDC00\uDC00</p>'
+
+    expect(decorateHtml(html, resolved, compilePatterns(resolved.patterns), PAGE)).toBe(html)
+  })
+
   test('does not mistake a data-src attribute for src', () => {
     const resolved = assertDefined(
       resolveOptions({

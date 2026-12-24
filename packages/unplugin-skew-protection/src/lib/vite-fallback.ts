@@ -6,6 +6,8 @@ import MagicString from 'magic-string'
 import type { ResolvedConfig, Rollup } from 'vite'
 
 import { appendQueryParam, hasQueryParam, matchesAnyPattern, PLACEHOLDER_ORIGIN } from './patterns.js'
+import { getCssOutputDir } from './vite-css.js'
+import { mayHaveImports } from './render-chunk.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
 type RenderBuiltUrl = NonNullable<ResolvedConfig['experimental']['renderBuiltUrl']>
@@ -20,7 +22,7 @@ export function createViteFallback(resolved: ResolvedSkewProtectionOptions, rege
   const formats = new Map<string, string>()
   let isEnabled = false
   let base = '/'
-  let assetsDir = ''
+  let build: ResolvedConfig['build'] | undefined
 
   const isRelativeBase = () => base === '' || base === './'
 
@@ -51,16 +53,18 @@ export function createViteFallback(resolved: ResolvedSkewProtectionOptions, rege
       return stamp(posix.join('/', filename))
     }
 
-    // For CSS, `hostId` is the name of the source file, without the directory it is emitted to
-    const relative = posix.relative(hostType === 'css' ? assetsDir : posix.dirname(hostId), filename)
-    const url = stamp(relative.startsWith('.') ? relative : `./${relative}`)
+    const hostDir = hostType === 'css' && build ? getCssOutputDir(hostId, build) : posix.dirname(hostId)
+    const relative = posix.relative(hostDir, filename)
+    const url = stamp(
+      (relative.startsWith('.') ? relative : `./${relative}`).replace(/^[^?#]*/, (path) => encodeURI(path)),
+    )
 
     if (hostType !== 'js') {
       return url
     }
 
     const scriptUrl = getScriptUrlExpression(formats.get(hostId))
-    return scriptUrl ? { runtime: `new URL(${JSON.stringify(encodeURI(url))}, ${scriptUrl}).href` } : undefined
+    return scriptUrl ? { runtime: `new URL(${JSON.stringify(url)}, ${scriptUrl}).href` } : undefined
   }
 
   return {
@@ -68,8 +72,7 @@ export function createViteFallback(resolved: ResolvedSkewProtectionOptions, rege
 
     enable(config: ResolvedConfig) {
       isEnabled = true
-      ;({ base } = config)
-      ;({ assetsDir } = config.build)
+      ;({ base, build } = config)
     },
 
     trackFormat(fileName: string, format: string) {
@@ -80,7 +83,7 @@ export function createViteFallback(resolved: ResolvedSkewProtectionOptions, rege
       await init
 
       for (const chunk of Object.values(bundle)) {
-        if (chunk.type !== 'chunk' || !chunk.code.includes('import')) {
+        if (chunk.type !== 'chunk' || !mayHaveImports(chunk.code)) {
           continue
         }
 

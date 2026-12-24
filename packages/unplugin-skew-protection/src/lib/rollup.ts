@@ -45,8 +45,10 @@ function createGenerateBundleHook(resolved: ResolvedSkewProtectionOptions): Gene
       const files = Object.keys(bundle)
       const chunks = Object.values(bundle).filter(isChunk)
 
+      const chunkFileNames = chunks.map(({ fileName }) => fileName)
+
       for (const chunk of chunks) {
-        const sharedFileName = getSharedFileName(chunk.fileName)
+        const sharedFileName = getSharedFileName(chunk.fileName, chunkFileNames)
 
         // `renderChunk` has pointed other chunks to this file if they import from the entry
         if (chunk.isEntry && chunks.some(({ code }) => code.includes(posix.basename(sharedFileName)))) {

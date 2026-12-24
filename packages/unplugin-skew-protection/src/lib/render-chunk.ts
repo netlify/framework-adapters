@@ -27,10 +27,23 @@ export type RenderChunkHook = (
  * Name of the file that holds the code of an entry that other chunks import from. Those chunks import it with the token,
  * while the page may well load the entry itself without one. Browsers would treat these as two modules, and evaluate the
  * entry twice. `rollup.ts` moves the code to this file, and leaves an entry that only re-exports it.
+ *
+ * `chunkFileNames` are the names of all chunks in the build, so that none of them is overwritten.
  */
-export function getSharedFileName(entryFileName: string): string {
+export function getSharedFileName(entryFileName: string, chunkFileNames: string[]): string {
   const { dir, ext, name } = posix.parse(entryFileName)
-  return posix.join(dir, `${name}-shared${ext}`)
+  let sharedFileName = posix.join(dir, `${name}-shared${ext}`)
+
+  for (let index = 2; chunkFileNames.includes(sharedFileName); index++) {
+    sharedFileName = posix.join(dir, `${name}-shared${String(index)}${ext}`)
+  }
+
+  return sharedFileName
+}
+
+// Not all chunks with dependencies contain an `import`, as they can also consist of re-exports only
+export function mayHaveImports(code: string): boolean {
+  return /\b(?:import|export)\b/.test(code)
 }
 
 // Stamps dynamic `import()` call sites, and static cross-chunk `import ... from` specifiers, in
@@ -39,7 +52,7 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
   const regexps = compilePatterns(resolved.patterns)
 
   return async (code, { fileName }, _outputOptions, { chunks }) => {
-    if (!code.includes('import')) {
+    if (!mayHaveImports(code)) {
       return null
     }
 
@@ -73,8 +86,9 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
         continue
       }
 
-      const isShared = targetChunk.isEntry && matchesAnyPattern(`/${getSharedFileName(target)}`, regexps)
-      const url = isShared ? getSharedFileName(specifierPath) : specifierPath
+      const sharedFileName = getSharedFileName(target, Object.keys(chunks))
+      const isShared = targetChunk.isEntry && matchesAnyPattern(`/${sharedFileName}`, regexps)
+      const url = isShared ? posix.join(posix.dirname(specifierPath), posix.basename(sharedFileName)) : specifierPath
       const stamped = appendQueryParam(
         `${url.startsWith('.') ? url : `./${url}`}${suffix}`,
         resolved.paramName,
