@@ -19,7 +19,8 @@
       // If a fixture requires a specific framework version, never bump it.
       updatePinnedDependencies: false,
       // Always use `chore:` (since these are test fixtures), to avoid no-op releases.
-      extends: [':semanticCommitTypeAll(chore)'],
+      // Don't use the `:semanticCommitTypeAll` preset here: it replaces `matchFileNames` with `**/*`.
+      semanticCommitType: 'chore',
     },
     {
       description: 'Stable & unstable React Router bumps in test fixtures',
@@ -45,7 +46,8 @@
       // If a fixture requires a specific framework version, never bump it.
       updatePinnedDependencies: false,
       // Always use `chore:` (since these are test fixtures), to avoid no-op releases.
-      extends: [':semanticCommitTypeAll(chore)'],
+      // Don't use the `:semanticCommitTypeAll` preset here: it replaces `matchFileNames` with `**/*`.
+      semanticCommitType: 'chore',
     },
     {
       description: 'Stable & unstable Angular bumps in angular-runtime demo and test fixtures',
