@@ -95,8 +95,7 @@ describe('decorateHtml', () => {
     ].join('\n')
 
     const result = decorateHtml(html, resolved, compilePatterns(resolved.patterns))
-    expect(result).toContain('<script src="/assets/index-abc.js"></script>\n-->')
-    expect(result).toContain('src="/assets/index-real.js?nfdpl=abc123"')
+    expect(result).toBe(html.replace('index-real.js', 'index-real.js?nfdpl=abc123'))
   })
 
   test('does not decorate a string literal inside a script body that looks like a tag', () => {

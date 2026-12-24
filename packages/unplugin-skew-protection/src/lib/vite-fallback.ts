@@ -126,7 +126,8 @@ function getScriptUrlExpression(format = 'es'): string | undefined {
     case 'es':
       return 'import.meta.url'
     case 'iife':
-      return `(typeof document === 'undefined' ? self.location.href : document.currentScript?.src ?? document.baseURI)`
+      // Same as in Vite. The `tagName` check guards against DOM clobbering, e.g. by `<img name="currentScript">`.
+      return `(typeof document === 'undefined' ? self.location.href : document.currentScript && document.currentScript.tagName.toUpperCase() === 'SCRIPT' && document.currentScript.src || document.baseURI)`
     default:
       return undefined
   }
