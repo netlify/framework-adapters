@@ -1,11 +1,13 @@
 # @netlify/unplugin-skew-protection
 
-A bundler-agnostic plugin, built on [unplugin](https://unplugin.unjs.io/), that implements Netlify's
-[Skew Protection](https://docs.netlify.com/deploy/deploy-overview#skew-protection) for frameworks not covered by any
-Netlify-specific adapter.
+Adds Netlify's [Skew Protection](https://docs.netlify.com/deploy/deploy-overview#skew-protection) to apps built directly
+with Vite, webpack, Rollup or Rolldown.
 
-Skew protection pins a browser session's JS/CSS asset requests to the deploy that served the initial page, so open tabs
-don't hit "loading chunk failed" errors (or a CSS/JS mismatch) when a newer deploy ships mid-session.
+When you publish a new deploy, tabs that are already open keep loading their assets from the deploy they started on,
+instead of failing because those files are gone.
+
+If you use a framework, such as Next.js, Astro or Nuxt, check whether it or its Netlify adapter already supports skew
+protection. This plugin isn't tested with frameworks, and might not work with them.
 
 ## Bundler support
 
