@@ -87,12 +87,7 @@ describe('decorateHtml', () => {
       }),
     )
 
-    const html = [
-      '<!--',
-      '<script src="/assets/index-abc.js"></script>',
-      '-->',
-      '<script src="/assets/index-real.js"></script>',
-    ].join('\n')
+    const html = '<!-- <script src="/assets/index-abc.js"></script> --><script src="/assets/index-real.js"></script>'
 
     const result = decorateHtml(html, resolved, compilePatterns(resolved.patterns))
     expect(result).toBe(html.replace('index-real.js', 'index-real.js?nfdpl=abc123'))
