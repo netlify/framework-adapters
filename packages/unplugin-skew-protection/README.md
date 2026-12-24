@@ -103,6 +103,22 @@ development and for sites that haven't provisioned skew protection.
 | `patterns`  | `string[]` | `['.*']` on Vite, `['.*\\.(js\|mjs\|cjs)$', '.*\\.css$']` on other bundlers | Regular expressions matching the URL paths to protect. Determines which URLs are stamped, and is written verbatim into `.netlify/v1/skew-protection.json`.       |
 | `token`     | `string`   | `process.env.NETLIFY_SKEW_PROTECTION_TOKEN`                                 | The skew protection token that identifies the current deploy. Netlify sets this automatically during production builds.                                          |
 
+### Default patterns on Vite
+
+On Vite, `patterns` defaults to `.*`, so that every file in the build is protected, including images, fonts, and files
+in `public/`. It also means that Netlify accepts the token on any path of the site, not only on assets. A request to a
+page or an API route that includes the token of an older deploy is served by that deploy. The plugin itself only adds
+the token to URLs of files in the build.
+
+To limit this, set `patterns` to the paths you want to protect. For example, this only covers Vite's default assets
+directory, so files in `public/` are no longer protected:
+
+```ts
+skewProtection({ patterns: ['^/assets/.*'] })
+```
+
+Patterns are matched against the full path, so include `base` if you have configured one.
+
 ## Known limitations
 
 ### Vite
