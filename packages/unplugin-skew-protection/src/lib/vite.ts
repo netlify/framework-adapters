@@ -1,14 +1,11 @@
 import type { Plugin, ResolvedConfig } from 'vite'
 
-import { compilePatterns, matchesAnyPattern } from './patterns.js'
+import { compilePatterns, matchesAnyPattern, PLACEHOLDER_ORIGIN } from './patterns.js'
 import { createViteFallback } from './vite-fallback.js'
 import { writeManifest } from './manifest.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
 const PLUGIN_NAME = 'netlify:skew-protection'
-
-// Only used to resolve root-relative and relative URLs, never emitted
-const PLACEHOLDER_ORIGIN = 'https://netlify.invalid'
 
 function hasRenderBuiltUrlHook(viteVersion: string): boolean {
   const [major = 0, minor = 0] = viteVersion.split('.').map((part) => Number.parseInt(part, 10))

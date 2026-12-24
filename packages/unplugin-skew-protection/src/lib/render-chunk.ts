@@ -1,3 +1,5 @@
+import { posix } from 'node:path'
+
 import { init, parse } from 'es-module-lexer'
 import MagicString from 'magic-string'
 
@@ -14,14 +16,29 @@ interface NormalizedSourceMap {
 }
 
 type RenderChunkResult = { code: string; map: NormalizedSourceMap } | null
-export type RenderChunkHook = (code: string) => Promise<RenderChunkResult>
+export type RenderChunkHook = (
+  code: string,
+  chunk: { fileName: string },
+  outputOptions: unknown,
+  meta: { chunks: Record<string, { isEntry: boolean }> },
+) => Promise<RenderChunkResult>
+
+/**
+ * Name of the file that holds the code of an entry that other chunks import from. Those chunks import it with the token,
+ * while the page may well load the entry itself without one. Browsers would treat these as two modules, and evaluate the
+ * entry twice. `rollup.ts` moves the code to this file, and leaves an entry that only re-exports it.
+ */
+export function getSharedFileName(entryFileName: string): string {
+  const { dir, ext, name } = posix.parse(entryFileName)
+  return posix.join(dir, `${name}-shared${ext}`)
+}
 
 // Stamps dynamic `import()` call sites, and static cross-chunk `import ... from` specifiers, in
 // already-rendered chunk code
 export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): RenderChunkHook {
   const regexps = compilePatterns(resolved.patterns)
 
-  return async (code) => {
+  return async (code, { fileName }, _outputOptions, { chunks }) => {
     if (!code.includes('import')) {
       return null
     }
@@ -32,9 +49,8 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
     let magicString: MagicString | undefined
 
     for (const imp of imports) {
-      // At this stage, static imports only point to emitted chunks; source imports have already
-      // been inlined. Those chunks may also have a modulepreload tag, so leaving these imports
-      // unstamped would fetch them twice. Exclude `import.meta` (`d === -2`) and non-literal
+      // Static imports of emitted chunks are stamped too. Those chunks may also have a modulepreload
+      // tag, so leaving these imports unstamped would fetch them twice. Exclude `import.meta` (`d === -2`) and non-literal
       // specifiers, since only plain string literals can be matched against `patterns`.
       if (imp.d === -2 || imp.n === undefined) {
         continue
@@ -44,11 +60,26 @@ export function createRenderChunk(resolved: ResolvedSkewProtectionOptions): Rend
 
       // Detects an exact paramName=token query parameter to ensure idempotency
       // and avoid matching marker-shaped values embedded in other parameters.
-      if (hasQueryParam(specifier, resolved.paramName, resolved.token) || !matchesAnyPattern(specifier, regexps)) {
+      if (hasQueryParam(specifier, resolved.paramName, resolved.token)) {
         continue
       }
 
-      const stamped = appendQueryParam(specifier, resolved.paramName, resolved.token)
+      // Anything that isn't a chunk of this build is an external import, such as a package or a third-party URL
+      const [specifierPath = '', suffix = ''] = specifier.split(/(?=[?#])(.*)/s)
+      const target = posix.join(posix.dirname(fileName), specifierPath)
+      const targetChunk = /^\.{1,2}\//.test(specifierPath) && target in chunks ? chunks[target] : undefined
+
+      if (!targetChunk || !matchesAnyPattern(`/${target}`, regexps)) {
+        continue
+      }
+
+      const isShared = targetChunk.isEntry && matchesAnyPattern(`/${getSharedFileName(target)}`, regexps)
+      const url = isShared ? getSharedFileName(specifierPath) : specifierPath
+      const stamped = appendQueryParam(
+        `${url.startsWith('.') ? url : `./${url}`}${suffix}`,
+        resolved.paramName,
+        resolved.token,
+      )
 
       // Dynamic import() ranges include the quotes, but static import ranges only cover the
       // specifier. Expand the range to include the quotes so we replace the whole string instead

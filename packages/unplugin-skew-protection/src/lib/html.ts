@@ -1,11 +1,18 @@
 import MagicString from 'magic-string'
 import { parse, type DefaultTreeAdapterMap } from 'parse5'
 
-import { appendQueryParam, matchesAnyPattern } from './patterns.js'
+import { appendQueryParam, shouldStampPageUrl } from './patterns.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
 type Node = DefaultTreeAdapterMap['node']
 type Element = DefaultTreeAdapterMap['element']
+
+export interface HtmlPage {
+  /** Path of the page, relative to the output directory */
+  fileName: string
+  /** Every file in the build, relative to the output directory */
+  files: string[]
+}
 
 function decorateAttribute(
   html: string,
@@ -13,12 +20,13 @@ function decorateAttribute(
   attributeName: 'href' | 'src',
   resolved: ResolvedSkewProtectionOptions,
   regexps: RegExp[],
+  page: HtmlPage,
   magicString: MagicString,
 ): void {
   const attr = element.attrs.find((candidate) => candidate.name === attributeName)
   const location = element.sourceCodeLocation?.attrs?.[attributeName]
 
-  if (!attr || !location || !matchesAnyPattern(attr.value, regexps)) {
+  if (!attr || !location || !shouldStampPageUrl(attr.value, page, regexps)) {
     return
   }
 
@@ -35,16 +43,21 @@ function decorateAttribute(
   magicString.overwrite(location.startOffset, location.endOffset, `${attributeName}=${quote}${escapedUrl}${quote}`)
 }
 
-export function decorateHtml(html: string, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]): string {
+export function decorateHtml(
+  html: string,
+  resolved: ResolvedSkewProtectionOptions,
+  regexps: RegExp[],
+  page: HtmlPage,
+): string {
   const document = parse(html, { sourceCodeLocationInfo: true })
   const magicString = new MagicString(html)
 
   function visit(node: Node) {
     if ('tagName' in node) {
       if (node.tagName === 'script') {
-        decorateAttribute(html, node, 'src', resolved, regexps, magicString)
+        decorateAttribute(html, node, 'src', resolved, regexps, page, magicString)
       } else if (node.tagName === 'link') {
-        decorateAttribute(html, node, 'href', resolved, regexps, magicString)
+        decorateAttribute(html, node, 'href', resolved, regexps, page, magicString)
       }
     }
 

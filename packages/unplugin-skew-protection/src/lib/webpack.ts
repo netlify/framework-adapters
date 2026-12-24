@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module'
+import { join } from 'node:path'
 
-import type { Chunk, Compiler } from 'webpack'
+import type { Chunk, Compilation, Compiler } from 'webpack'
 
-import { appendQueryParam, compilePatterns, matchesAnyPattern } from './patterns.js'
+import { appendQueryParam, compilePatterns, shouldStampPageUrl } from './patterns.js'
+import type { HtmlPage } from './html.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
 const PLUGIN_NAME = 'netlify-skew-protection'
@@ -21,28 +23,55 @@ export function applySkewProtectionWebpackPlugin(compiler: Compiler, resolved: R
   decorateHtmlWebpackPluginTags(compiler, resolved, regexps)
 }
 
-function decorateHtmlWebpackPluginTags(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
-  let HtmlWebpackPlugin: typeof import('html-webpack-plugin')
+type HtmlWebpackPluginClass = Pick<typeof import('html-webpack-plugin'), 'getHooks'>
 
-  try {
-    const require = createRequire(import.meta.url)
-    HtmlWebpackPlugin = require('html-webpack-plugin') as typeof import('html-webpack-plugin')
-  } catch {
-    return
+// Each copy of `html-webpack-plugin` has its own hooks, so this has to find the one that the app uses. Its instance in the
+// webpack config is the most reliable source, but another plugin can also add it, such as one that a framework provides.
+function findHtmlWebpackPlugins(compiler: Compiler): Set<HtmlWebpackPluginClass> {
+  const found = new Set<HtmlWebpackPluginClass>()
+
+  // webpack allows falsy values here, which its types leave out
+  for (const plugin of compiler.options.plugins as (object | false | null | undefined)[]) {
+    const constructor = plugin ? plugin.constructor : undefined
+
+    if (constructor?.name === 'HtmlWebpackPlugin' && 'getHooks' in constructor) {
+      found.add(constructor as unknown as HtmlWebpackPluginClass)
+    }
   }
 
+  for (const from of [join(compiler.context, 'noop.js'), import.meta.url]) {
+    try {
+      found.add(createRequire(from)('html-webpack-plugin') as HtmlWebpackPluginClass)
+    } catch {
+      // Not installed there
+    }
+  }
+
+  return found
+}
+
+function decorateHtmlWebpackPluginTags(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
+  let htmlWebpackPlugins: Set<HtmlWebpackPluginClass> | undefined
+
   compiler.hooks.compilation.tap(PLUGIN_NAME, (compilation) => {
-    HtmlWebpackPlugin.getHooks(compilation).alterAssetTags.tapPromise(PLUGIN_NAME, (data) => {
-      for (const tag of data.assetTags.scripts) {
-        stampAttribute(tag, 'src', resolved, regexps)
-      }
+    // Not any earlier, as plugins can still be added to the config while webpack applies them
+    htmlWebpackPlugins ??= findHtmlWebpackPlugins(compiler)
 
-      for (const tag of data.assetTags.styles) {
-        stampAttribute(tag, 'href', resolved, regexps)
-      }
+    for (const htmlWebpackPlugin of htmlWebpackPlugins) {
+      htmlWebpackPlugin.getHooks(compilation).alterAssetTags.tap(PLUGIN_NAME, (data) => {
+        const page = { fileName: data.outputName, files: Object.keys(compilation.assets) }
 
-      return Promise.resolve(data)
-    })
+        for (const tag of data.assetTags.scripts) {
+          stampAttribute(tag, 'src', page, resolved, regexps)
+        }
+
+        for (const tag of data.assetTags.styles) {
+          stampAttribute(tag, 'href', page, resolved, regexps)
+        }
+
+        return data
+      })
+    }
   })
 }
 
@@ -51,25 +80,37 @@ function stampAttribute(
     attributes: Record<string, string | boolean | null | undefined>
   },
   attributeName: 'href' | 'src',
+  page: HtmlPage,
   resolved: ResolvedSkewProtectionOptions,
   regexps: RegExp[],
 ) {
   const url = tag.attributes[attributeName]
 
-  if (typeof url !== 'string' || !matchesAnyPattern(url, regexps)) {
+  if (typeof url !== 'string' || !shouldStampPageUrl(url, page, regexps)) {
     return
   }
 
   tag.attributes[attributeName] = appendQueryParam(url, resolved.paramName, resolved.token)
 }
 
+// Server builds load chunks from disk, where the query parameter would become part of the filename
+function loadsChunksFromDisk(chunk: Chunk, compilation: Compilation): boolean {
+  const chunkLoading = chunk.getEntryOptions()?.chunkLoading ?? compilation.outputOptions.chunkLoading
+
+  return (
+    chunkLoading === 'require' ||
+    chunkLoading === 'async-node' ||
+    Boolean(compilation.compiler.options.externalsPresets.node)
+  )
+}
+
 // Chunk filenames are only known when webpack runs, so the configured patterns
 // can't be checked at compile time. Instead, the compiled regexes are inlined
-// into the runtime module and matched against each chunk's generated filename,
-// ensuring patterns only stamp the chunks they actually match.
+// into the runtime module and matched against each chunk's absolute path, like the
+// CDN does, ensuring patterns only stamp the chunks they actually match.
 
 function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
-  const suffix = `?${resolved.paramName}=${encodeURIComponent(resolved.token)}`
+  const parameter = `${resolved.paramName}=${encodeURIComponent(resolved.token)}`
   const patternsLiteral = `[${regexps.map(String).join(', ')}]`
 
   const { RuntimeGlobals } = compiler.webpack
@@ -89,13 +130,30 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
     override generate(): string {
       return compiler.webpack.Template.asString([
         `var __netlifySkewPatterns__ = ${patternsLiteral};`,
-        `var __netlifySkewSuffix__ = ${JSON.stringify(suffix)};`,
-        'function __netlifySkewMatches__(filename) {',
+        `var __netlifySkewParameter__ = ${JSON.stringify(parameter)};`,
+        'function __netlifySkewStamp__(filename) {',
         compiler.webpack.Template.indent([
+          `var publicPath = typeof ${RuntimeGlobals.publicPath} === "string" ? ${RuntimeGlobals.publicPath} : "";`,
+          '// Only keep the absolute path, without the origin and query string',
+          'var path = (publicPath + filename).replace(/[?#].*$/, "").replace(/^([a-z][a-z0-9+.-]*:)?\\/\\/[^/]*/i, "");',
+          'var segments = [];',
+          'path.split("/").forEach(function (segment) {',
+          compiler.webpack.Template.indent([
+            'if (segment === "..") segments.pop();',
+            'else if (segment && segment !== ".") segments.push(segment);',
+          ]),
+          '});',
+          'path = "/" + segments.join("/");',
           'for (var i = 0; i < __netlifySkewPatterns__.length; i++) {',
-          compiler.webpack.Template.indent('if (__netlifySkewPatterns__[i].test(filename)) return true;'),
+          compiler.webpack.Template.indent([
+            'if (__netlifySkewPatterns__[i].test(path)) {',
+            compiler.webpack.Template.indent(
+              'return filename + (filename.indexOf("?") === -1 ? "?" : "&") + __netlifySkewParameter__;',
+            ),
+            '}',
+          ]),
           '}',
-          'return false;',
+          'return filename;',
         ]),
         '}',
         ...filenameFunctions.flatMap((filenameFunction, index) => [
@@ -104,8 +162,7 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
             `var __netlifyOrigFilename${String(index)}__ = ${filenameFunction};`,
             `${filenameFunction} = function (chunkId) {`,
             compiler.webpack.Template.indent([
-              `var filename = __netlifyOrigFilename${String(index)}__(chunkId);`,
-              'return __netlifySkewMatches__(filename) ? filename + __netlifySkewSuffix__ : filename;',
+              `return __netlifySkewStamp__(__netlifyOrigFilename${String(index)}__(chunkId));`,
             ]),
             '};',
           ]),
@@ -119,7 +176,7 @@ function wrapChunkFilenameFunctions(compiler: Compiler, resolved: ResolvedSkewPr
     const patchedChunks = new WeakSet<Chunk>()
 
     function patchChunk(chunk: Chunk) {
-      if (patchedChunks.has(chunk)) {
+      if (patchedChunks.has(chunk) || loadsChunksFromDisk(chunk, compilation)) {
         return
       }
 

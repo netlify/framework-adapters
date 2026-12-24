@@ -1,4 +1,7 @@
+import { createRequire } from 'node:module'
+import { execFile } from 'node:child_process'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -10,7 +13,7 @@ import webpack, { type Compiler, type Configuration, type Stats } from 'webpack'
 
 import { applySkewProtectionWebpackPlugin } from './webpack.js'
 import { assertDefined } from './test-utils.js'
-import { resolveOptions } from './options.js'
+import { resolveOptions, type SkewProtectionOptions } from './options.js'
 
 function compile(config: Configuration): Promise<Stats> {
   return new Promise((resolve, reject) => {
@@ -146,7 +149,7 @@ describe('applySkewProtectionWebpackPlugin', () => {
     const lazyChunkFile = assertDefined(lazyChunk.files)[0]
 
     const mainBundle = await readFile(join(root, 'dist', 'main.js'), 'utf8')
-    expect(mainBundle).toContain('?nfdpl=abc123')
+    expect(mainBundle).toContain('nfdpl=abc123')
 
     const capturedUrls = await captureRequestedUrls(mainBundle)
     expect(capturedUrls).toEqual([`/assets/${lazyChunkFile}?nfdpl=abc123`])
@@ -169,10 +172,8 @@ describe('applySkewProtectionWebpackPlugin', () => {
     const resolved = assertDefined(
       resolveOptions({
         paramName: 'nfdpl',
-        // Matches only the "included" chunk's generated filename — not "excluded.js" or
-        // "main.js" — a shape the old fixed `__netlify_probe__.js`/`.css` classification
-        // couldn't honor, since it stamped (or skipped) an entire asset type at once.
-        patterns: ['^included\\.js$'],
+        // Matches only the path of the "included" chunk, and not "excluded.js" or "main.js"
+        patterns: ['^/assets/included\\.js$'],
         token: 'abc123',
       }),
     )
@@ -315,5 +316,133 @@ describe('applySkewProtectionWebpackPlugin', () => {
 
     const html = await readFile(join(root, 'dist', 'index.html'), 'utf8')
     expect(html).toContain('nfdpl=abc123')
+  })
+
+  const build = async (config: Configuration, options: SkewProtectionOptions = {}) => {
+    const root = await setupFixture()
+    const resolved = assertDefined(resolveOptions({ token: 'abc123', ...options }))
+
+    await compile({
+      context: root,
+      entry: join(root, 'index.js'),
+      mode: 'production',
+      ...config,
+      output: { chunkFilename: 'lazy.js', filename: 'main.js', path: join(root, 'dist'), ...config.output },
+      plugins: [
+        ...(config.plugins ?? []),
+        {
+          apply: (compiler: Compiler) => {
+            applySkewProtectionWebpackPlugin(compiler, resolved)
+          },
+        },
+      ],
+    })
+
+    const readScripts = async () => {
+      const html = await readFile(join(root, 'dist', 'index.html'), 'utf8')
+      return [...html.matchAll(/src="([^"]*)"/g)].map(([, src]) => src)
+    }
+
+    return { main: join(root, 'dist', 'main.js'), readScripts }
+  }
+
+  test.for<Configuration>([
+    { target: 'node' },
+    { target: 'async-node' },
+    { target: 'node', output: { chunkLoading: 'async-node' } },
+  ])('does not break lazily loaded chunks in server builds (%j)', async (config) => {
+    const { main } = await build(config)
+    const { stdout } = await promisify(execFile)(process.execPath, [main])
+
+    expect(stdout).toBe('lazy chunk\n')
+  })
+
+  test('stamps filenames that already have a query string', async () => {
+    const { main, readScripts } = await build({
+      output: { chunkFilename: 'lazy.js?v=[contenthash]', filename: 'main.js?v=[contenthash]', publicPath: '/' },
+      plugins: [new HtmlWebpackPlugin()],
+    })
+
+    expect(await readScripts()).toEqual([expect.stringMatching(/^\/main\.js\?v=\w+&(amp;)?nfdpl=abc123$/)])
+    expect(await captureRequestedUrls(await readFile(main, 'utf8'))).toEqual([
+      expect.stringMatching(/^\/lazy\.js\?v=\w+&nfdpl=abc123$/),
+    ])
+  })
+
+  test('stamps tags with the `hash` option of html-webpack-plugin', async () => {
+    const { readScripts } = await build({ plugins: [new HtmlWebpackPlugin({ hash: true })] })
+    expect(await readScripts()).toEqual([expect.stringMatching(/^main\.js\?\w+&(amp;)?nfdpl=abc123$/)])
+  })
+
+  test.for(['/static/', 'https://assets.example.com/static/', '/static/nested/../'])(
+    'matches patterns against the absolute path of tags and chunks with public path "%s"',
+    async (publicPath) => {
+      const config = { output: { publicPath }, plugins: [new HtmlWebpackPlugin()] }
+      const matching = await build(config, { patterns: ['^/static/(main|lazy)\\.js$'] })
+
+      expect(await matching.readScripts()).toEqual([`${publicPath}main.js?nfdpl=abc123`])
+      expect(await captureRequestedUrls(await readFile(matching.main, 'utf8'))).toEqual([
+        `${publicPath}lazy.js?nfdpl=abc123`,
+      ])
+
+      const other = await build(
+        { ...config, plugins: [new HtmlWebpackPlugin()] },
+        { patterns: ['^/(main|lazy)\\.js$'] },
+      )
+
+      expect(await other.readScripts()).toEqual([`${publicPath}main.js`])
+      expect(await captureRequestedUrls(await readFile(other.main, 'utf8'))).toEqual([`${publicPath}lazy.js`])
+    },
+  )
+
+  test('does not stamp third-party scripts', async () => {
+    const thirdParty = 'https://cdn.example.com/third-party.js'
+
+    const { readScripts } = await build({
+      plugins: [
+        new HtmlWebpackPlugin(),
+        {
+          apply(compiler: Compiler) {
+            compiler.hooks.compilation.tap('third-party', (compilation) => {
+              HtmlWebpackPlugin.getHooks(compilation).alterAssetTags.tap({ name: 'third-party', stage: -1 }, (data) => {
+                data.assetTags.scripts.push({
+                  attributes: { src: thirdParty },
+                  meta: {},
+                  tagName: 'script',
+                  voidTag: false,
+                })
+                return data
+              })
+            })
+          },
+        },
+      ],
+    })
+
+    expect(await readScripts()).toEqual(['main.js?nfdpl=abc123', thirdParty])
+  })
+
+  test('finds the copy of html-webpack-plugin that the app uses', async () => {
+    const require = createRequire(import.meta.url)
+    const paths = Object.keys(require.cache).filter((path) => /[\\/]html-webpack-plugin[\\/]/.test(path))
+    const cached = paths.map((path) => [path, require.cache[path]] as const)
+
+    for (const path of paths) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete require.cache[path]
+    }
+
+    const OtherHtmlWebpackPlugin = require('html-webpack-plugin') as typeof HtmlWebpackPlugin
+
+    for (const path of Object.keys(require.cache).filter((file) => /[\\/]html-webpack-plugin[\\/]/.test(file))) {
+      // eslint-disable-next-line @typescript-eslint/no-dynamic-delete
+      delete require.cache[path]
+    }
+
+    Object.assign(require.cache, Object.fromEntries(cached))
+    expect(OtherHtmlWebpackPlugin).not.toBe(require('html-webpack-plugin'))
+
+    const { readScripts } = await build({ plugins: [new OtherHtmlWebpackPlugin()] })
+    expect(await readScripts()).toEqual(['main.js?nfdpl=abc123'])
   })
 })

@@ -1,6 +1,8 @@
-import { compilePatterns } from './patterns.js'
+import { posix } from 'node:path'
+
+import { appendQueryParam, compilePatterns } from './patterns.js'
 import { decorateHtml } from './html.js'
-import { createRenderChunk, type RenderChunkHook } from './render-chunk.js'
+import { createRenderChunk, getSharedFileName, type RenderChunkHook } from './render-chunk.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
 
 // Minimal, hand-rolled shapes (rather than importing Rollup's or Rolldown's actual types) since
@@ -13,10 +15,22 @@ interface OutputAsset {
   type: string
 }
 
-type OutputBundle = Record<string, OutputAsset | { type: string }>
+interface OutputChunk {
+  code: string
+  exports: string[]
+  fileName: string
+  isEntry: boolean
+  type: string
+}
+
+type OutputBundle = Record<string, OutputAsset | OutputChunk | { type: string }>
+
+interface PluginContext {
+  emitFile: (file: { fileName: string; source: string; type: 'asset' }) => string
+}
 
 type GenerateBundleHook = {
-  handler: (outputOptions: unknown, bundle: OutputBundle) => void
+  handler: (this: PluginContext, outputOptions: unknown, bundle: OutputBundle) => void
   order: 'post'
 }
 
@@ -28,16 +42,44 @@ function createGenerateBundleHook(resolved: ResolvedSkewProtectionOptions): Gene
 
   return {
     handler(_outputOptions, bundle) {
-      for (const entry of Object.values(bundle)) {
-        if (!isHtmlAsset(entry)) {
-          continue
-        }
+      const files = Object.keys(bundle)
+      const chunks = Object.values(bundle).filter(isChunk)
 
-        entry.source = decorateHtml(entry.source, resolved, regexps)
+      for (const chunk of chunks) {
+        const sharedFileName = getSharedFileName(chunk.fileName)
+
+        // `renderChunk` has pointed other chunks to this file if they import from the entry
+        if (chunk.isEntry && chunks.some(({ code }) => code.includes(posix.basename(sharedFileName)))) {
+          this.emitFile({ fileName: sharedFileName, source: chunk.code, type: 'asset' })
+          chunk.code = createEntryFacade(chunk, sharedFileName, resolved)
+        }
+      }
+
+      for (const entry of Object.values(bundle)) {
+        if (isHtmlAsset(entry)) {
+          entry.source = decorateHtml(entry.source, resolved, regexps, { fileName: entry.fileName, files })
+        }
       }
     },
     order: 'post',
   }
+}
+
+function createEntryFacade(
+  { code, exports }: OutputChunk,
+  sharedFileName: string,
+  { paramName, token }: ResolvedSkewProtectionOptions,
+): string {
+  const specifier = JSON.stringify(appendQueryParam(`./${posix.basename(sharedFileName)}`, paramName, token))
+  const [hashbang] = /^#!.*\n/.exec(code) ?? ['']
+  const lines = [`export * from ${specifier};`]
+
+  // `export *` doesn't include the default export
+  if (exports.includes('default')) {
+    lines.push(`export { default } from ${specifier};`)
+  }
+
+  return `${hashbang}${lines.join('\n')}\n`
 }
 
 // Shared by Rollup and Rolldown targets, kept package-agnostic
@@ -52,10 +94,14 @@ export function createRolldownRollupHooks(resolved: ResolvedSkewProtectionOption
   }
 }
 
-function isHtmlAsset(entry: OutputAsset | { type: string }): entry is OutputAsset & { source: string } {
+function isChunk(entry: OutputBundle[string]): entry is OutputChunk {
+  return entry.type === 'chunk'
+}
+
+function isHtmlAsset(entry: OutputBundle[string]): entry is OutputAsset & { source: string } {
   return (
     entry.type === 'asset' &&
-    'fileName' in entry &&
+    'source' in entry &&
     typeof entry.source === 'string' &&
     entry.fileName.toLowerCase().endsWith('.html')
   )

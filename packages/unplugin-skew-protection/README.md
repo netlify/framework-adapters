@@ -85,6 +85,10 @@ It also writes a `.netlify/v1/skew-protection.json` file, which
 The plugin does nothing when there is no token, so it's safe to leave enabled for local development. Netlify provides a
 token for each deploy, so builds that aren't part of one, such as `netlify build` on your machine, don't have it.
 
+With Rollup and Rolldown, a lazily loaded chunk can import code from the entry that loaded it. In that case, the plugin
+moves the code of the entry to a separate file, such as `main-shared.js`, which the entry re-exports. This way, that
+code only runs once, even if your page loads the entry without the token.
+
 ## Configuration options
 
 | Option      | Type       | Default                                                                     | Description                                                                                                                                                      |
@@ -108,7 +112,8 @@ directory, so files in `public/` are no longer protected:
 skewProtection({ patterns: ['^/assets/.*'] })
 ```
 
-Patterns are matched against the full path, so include `base` if you have configured one.
+Patterns are matched against the full path, so include `base` if you have configured one. The same applies to
+`publicPath` with webpack. Query strings are ignored.
 
 ## Known limitations
 
@@ -128,5 +133,11 @@ Patterns are matched against the full path, so include `base` if you have config
 
 ### Rollup, Rolldown and webpack
 
+- Rollup and Rolldown don't know the URL that your files are served from. JS imports are matched against `patterns` as
+  if the output directory is the root of your site.
+- Tags in HTML files that you write by hand are not stamped, so the files they load are not protected. Everything those
+  files import still is.
+- Scripts and stylesheets from other sites, and packages marked as `external`, are not stamped.
+- With webpack, server builds (such as `target: 'node'`) are not stamped, as they load chunks from disk.
 - Only JS and CSS are stamped, as described under "Bundler support". Images, fonts, and other static assets are not,
   even if you add matching extensions to `patterns`.

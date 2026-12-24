@@ -5,11 +5,8 @@ import { init, parse } from 'es-module-lexer'
 import MagicString from 'magic-string'
 import type { ResolvedConfig, Rollup } from 'vite'
 
-import { appendQueryParam, hasQueryParam, matchesAnyPattern } from './patterns.js'
+import { appendQueryParam, hasQueryParam, matchesAnyPattern, PLACEHOLDER_ORIGIN } from './patterns.js'
 import type { ResolvedSkewProtectionOptions } from './options.js'
-
-// Only used to resolve root-relative and relative URLs, never emitted
-const PLACEHOLDER_ORIGIN = 'https://netlify.invalid'
 
 type RenderBuiltUrl = NonNullable<ResolvedConfig['experimental']['renderBuiltUrl']>
 

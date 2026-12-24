@@ -1,3 +1,6 @@
+// Only used to resolve root-relative and relative URLs, never emitted
+export const PLACEHOLDER_ORIGIN = 'https://netlify.invalid'
+
 export function appendQueryParam(url: string, paramName: string, token: string): string {
   const hashIndex = url.indexOf('#')
   const base = hashIndex === -1 ? url : url.slice(0, hashIndex)
@@ -35,6 +38,28 @@ export function hasQueryParam(url: string, paramName: string, token: string): bo
     .slice(queryIndex + 1)
     .split('&')
     .includes(target)
+}
+
+/**
+ * Whether a script or stylesheet URL in an HTML page should be stamped. `patterns` are matched against the absolute path,
+ * like the CDN does. URLs on another origin are only stamped when they point to a file of this build (such as with an
+ * absolute `publicPath`), as the token means nothing to third parties.
+ */
+export function shouldStampPageUrl(
+  url: string,
+  { fileName, files }: { fileName: string; files: string[] },
+  regexps: RegExp[],
+): boolean {
+  const pageUrl = new URL(fileName, PLACEHOLDER_ORIGIN)
+
+  if (!URL.canParse(url, pageUrl)) {
+    return false
+  }
+
+  const { origin, pathname } = new URL(url, pageUrl)
+  const isOwnFile = () => files.some((file) => pathname.endsWith(`/${encodeURI(file.replace(/[?#].*$/s, ''))}`))
+
+  return (origin === PLACEHOLDER_ORIGIN || isOwnFile()) && matchesAnyPattern(pathname, regexps)
 }
 
 export function matchesAnyPattern(value: string, regexps: RegExp[]): boolean {
