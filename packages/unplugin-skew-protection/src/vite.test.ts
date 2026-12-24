@@ -240,6 +240,25 @@ describe.for(VERSIONS)('vite plugin with Vite %s', ([version, build]) => {
     expect(emitted.filter((name) => name.endsWith('.css'))).toHaveLength(1)
   })
 
+  test.runIf(version === version7)('calls `assetFileNames` for CSS with the same names as Vite 7', async () => {
+    const calls: unknown[] = []
+    const assetFileNames = (asset: { names: string[]; originalFileName?: unknown; originalFileNames: string[] }) => {
+      if (asset.names[0] === 'index.css') {
+        calls.push([asset.originalFileName, asset.originalFileNames])
+      }
+
+      return 'static/[name]-[hash][extname]'
+    }
+
+    await run({ token: '0' }, { base: './', build: { rollupOptions: { output: { assetFileNames } } } })
+    const [expected] = calls.splice(0)
+    await run({}, { base: './', build: { rollupOptions: { output: { assetFileNames } } } })
+
+    expect(expected).toEqual([null, []])
+    expect(calls.filter((call) => JSON.stringify(call) === '[null,[]]').length).toBeGreaterThan(1)
+    expect(calls.flat()).not.toContain(undefined)
+  })
+
   test.runIf(version === latestVersion)('stamps URLs in CSS if its directory is unknown', async () => {
     const { dist, emitted } = await run(
       { patterns: ['^/static/.*'] },

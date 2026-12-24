@@ -22,13 +22,10 @@ export function getCssOutputDir(cssName: string, build: ResolvedConfig['build'])
 
   // Stops `assetFileNames`, as it can throw errors of its own when it is given a name that isn't the real one
   const unknownName = new Error('The original file name is unknown')
-  const getOriginalFileNames = (): string[] => {
+  const throwIfUnknown = () => {
     if (rolldownOptions) {
       throw unknownName
     }
-
-    // Vite 7 doesn't pass any
-    return []
   }
 
   try {
@@ -37,10 +34,13 @@ export function getCssOutputDir(cssName: string, build: ResolvedConfig['build'])
       name: cssName,
       names: [cssName],
       get originalFileName() {
-        return getOriginalFileNames()[0]
+        throwIfUnknown()
+        // What Vite 7 passes, although the types of later versions don't allow it
+        return null as unknown as undefined
       },
       get originalFileNames() {
-        return getOriginalFileNames()
+        throwIfUnknown()
+        return []
       },
       source: '',
     })
