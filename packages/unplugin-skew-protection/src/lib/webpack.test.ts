@@ -12,7 +12,7 @@ import MiniCssExtractPlugin from 'mini-css-extract-plugin'
 import webpack, { type Compiler, type Configuration, type Stats } from 'webpack'
 
 import { applySkewProtectionWebpackPlugin } from './webpack.js'
-import { assertDefined } from './test-utils.js'
+import { assertDefined, captureRequestedUrls } from './test-utils.js'
 import { resolveOptions, type SkewProtectionOptions } from './options.js'
 
 function compile(config: Configuration): Promise<Stats> {
@@ -43,49 +43,6 @@ function compile(config: Configuration): Promise<Stats> {
       resolve(stats)
     })
   })
-}
-
-// Executes a compiled webpack runtime in a minimal DOM shim and returns URLs
-// requested for lazy chunks, letting tests verify actual chunk-loading behavior
-// instead of searching bundle source text.
-
-async function captureRequestedUrls(mainBundle: string): Promise<string[]> {
-  const capturedUrls: string[] = []
-
-  const context: {
-    [key: string]: unknown
-    self: unknown
-  } = {
-    // Webpack's chunk-load runtime schedules a real timeout before `appendChild` and only clears
-    // it from the script's `onload`/`onerror` handlers, which this shim never invokes — using the
-    // real timers here would leave a live ~120s timer referenced after every call.
-    clearTimeout: () => undefined,
-    console,
-    document: {
-      createElement: () => ({}),
-      getElementsByTagName: () => [],
-      head: {
-        appendChild(element: { href?: string; src?: string }) {
-          return capturedUrls.push(element.src ?? element.href ?? '')
-        },
-      },
-    },
-    module: {
-      exports: {},
-    },
-    self: undefined,
-    setTimeout: () => 0,
-  }
-
-  context.self = context
-  const vm = await import('node:vm')
-  vm.createContext(context)
-  vm.runInContext(mainBundle, context, {
-    filename: 'main.js',
-  })
-
-  await new Promise((resolve) => setTimeout(resolve, 50))
-  return capturedUrls
 }
 
 describe('applySkewProtectionWebpackPlugin', () => {

@@ -10,38 +10,55 @@ import type { ResolvedSkewProtectionOptions } from './options.js'
 const PLUGIN_NAME = 'netlify-skew-protection'
 
 /**
- * Applies skew protection to a webpack compiler:
+ * Applies skew protection to a webpack or Rspack compiler (Rspack implements the same plugin API):
  * - wraps the chunk-loading filename functions (`__webpack_require__.u`/`.k`/`.miniCssF`) so lazily
  *   loaded JS/CSS chunks are requested with the deploy-pinning query parameter
- * - decorates the initial `<script>`/`<link>` tags emitted by html-webpack-plugin, if present
+ * - decorates the initial `<script>`/`<link>` tags emitted by html-webpack-plugin or HtmlRspackPlugin, if present
  */
 
 export function applySkewProtectionWebpackPlugin(compiler: Compiler, resolved: ResolvedSkewProtectionOptions) {
   const regexps = compilePatterns(resolved.patterns)
 
   wrapChunkFilenameFunctions(compiler, resolved, regexps)
-  decorateHtmlWebpackPluginTags(compiler, resolved, regexps)
+  decorateHtmlPluginTags(compiler, resolved, regexps)
 }
 
-type HtmlWebpackPluginClass = Pick<typeof import('html-webpack-plugin'), 'getHooks'>
+type HtmlPluginHooks = ReturnType<(typeof import('html-webpack-plugin'))['getHooks']>
+type GetHtmlPluginHooks = (compilation: Compilation) => HtmlPluginHooks
 
-// Each copy of `html-webpack-plugin` has its own hooks, so this has to find the one that the app uses. Its instance in the
-// webpack config is the most reliable source, but another plugin can also add it, such as one that a framework provides.
-function findHtmlWebpackPlugins(compiler: Compiler): Set<HtmlWebpackPluginClass> {
-  const found = new Set<HtmlWebpackPluginClass>()
+const HTML_PLUGIN_NAMES = ['HtmlWebpackPlugin', 'HtmlRspackPlugin']
+
+// `html-webpack-plugin` and Rspack's equivalents (the built-in one, and the `html-rspack-plugin` package that Rsbuild uses)
+// have the same hooks, but not the same method to get them
+function getHooksMethod(plugin: unknown): GetHtmlPluginHooks | undefined {
+  const { getCompilationHooks, getHooks } = plugin as Partial<
+    Record<'getCompilationHooks' | 'getHooks', GetHtmlPluginHooks>
+  >
+
+  return getCompilationHooks ?? getHooks
+}
+
+// Each copy of an HTML plugin has its own hooks, so this has to find the one that the app uses. Its instance in the
+// config is the most reliable source, but another plugin can also add it, such as one that a framework provides.
+function findHtmlPlugins(compiler: Compiler): Set<unknown> {
+  const found = new Set<unknown>()
 
   // webpack allows falsy values here, which its types leave out
   for (const plugin of compiler.options.plugins as (object | false | null | undefined)[]) {
-    const constructor = plugin ? plugin.constructor : undefined
-
-    if (constructor?.name === 'HtmlWebpackPlugin' && 'getHooks' in constructor) {
-      found.add(constructor as unknown as HtmlWebpackPluginClass)
+    if (plugin && HTML_PLUGIN_NAMES.includes(plugin.constructor.name)) {
+      found.add(plugin.constructor)
     }
+  }
+
+  const { rspack } = compiler as { rspack?: { HtmlRspackPlugin: unknown } }
+
+  if (rspack) {
+    found.add(rspack.HtmlRspackPlugin)
   }
 
   for (const from of [join(compiler.context, 'noop.js'), import.meta.url]) {
     try {
-      found.add(createRequire(from)('html-webpack-plugin') as HtmlWebpackPluginClass)
+      found.add(createRequire(from)('html-webpack-plugin'))
     } catch {
       // Not installed there
     }
@@ -50,27 +67,29 @@ function findHtmlWebpackPlugins(compiler: Compiler): Set<HtmlWebpackPluginClass>
   return found
 }
 
-function decorateHtmlWebpackPluginTags(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
-  let htmlWebpackPlugins: Set<HtmlWebpackPluginClass> | undefined
+function decorateHtmlPluginTags(compiler: Compiler, resolved: ResolvedSkewProtectionOptions, regexps: RegExp[]) {
+  let htmlPlugins: Set<unknown> | undefined
 
   compiler.hooks.compilation.tap(PLUGIN_NAME, (compilation) => {
     // Not any earlier, as plugins can still be added to the config while webpack applies them
-    htmlWebpackPlugins ??= findHtmlWebpackPlugins(compiler)
+    htmlPlugins ??= findHtmlPlugins(compiler)
 
-    for (const htmlWebpackPlugin of htmlWebpackPlugins) {
-      htmlWebpackPlugin.getHooks(compilation).alterAssetTags.tap(PLUGIN_NAME, (data) => {
-        const page = { fileName: data.outputName, files: Object.keys(compilation.assets) }
+    for (const htmlPlugin of htmlPlugins) {
+      getHooksMethod(htmlPlugin)
+        ?.call(htmlPlugin, compilation)
+        .alterAssetTags.tap(PLUGIN_NAME, (data) => {
+          const page = { fileName: data.outputName, files: Object.keys(compilation.assets) }
 
-        for (const tag of data.assetTags.scripts) {
-          stampAttribute(tag, 'src', page, resolved, regexps)
-        }
+          for (const tag of data.assetTags.scripts) {
+            stampAttribute(tag, 'src', page, resolved, regexps)
+          }
 
-        for (const tag of data.assetTags.styles) {
-          stampAttribute(tag, 'href', page, resolved, regexps)
-        }
+          for (const tag of data.assetTags.styles) {
+            stampAttribute(tag, 'href', page, resolved, regexps)
+          }
 
-        return data
-      })
+          return data
+        })
     }
   })
 }

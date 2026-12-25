@@ -1,3 +1,4 @@
+import type { Compiler } from 'webpack'
 import type { UnpluginContextMeta, UnpluginOptions } from 'unplugin'
 
 import { applySkewProtectionWebpackPlugin } from './lib/webpack.js'
@@ -27,6 +28,10 @@ export function unpluginFactory(
     // merges its own field, so both must be set explicitly.
     rolldown: createRolldownRollupHooks(resolved),
     rollup: createRolldownRollupHooks(resolved),
+    rspack(compiler) {
+      // Compatible at runtime for everything this uses, but the types are unrelated
+      applySkewProtectionWebpackPlugin(compiler as unknown as Compiler, resolved)
+    },
     webpack(compiler) {
       applySkewProtectionWebpackPlugin(compiler, resolved)
     },
