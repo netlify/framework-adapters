@@ -78,7 +78,13 @@ function decorateHtmlPluginTags(compiler: Compiler, resolved: ResolvedSkewProtec
       getHooksMethod(htmlPlugin)
         ?.call(htmlPlugin, compilation)
         .alterAssetTags.tap(PLUGIN_NAME, (data) => {
-          const page = { fileName: data.outputName, files: Object.keys(compilation.assets) }
+          // From the `base` option of the HTML plugin
+          const baseHref = data.assetTags.meta.find(({ tagName }) => tagName === 'base')?.attributes.href
+          const page: HtmlPage = {
+            baseHref: typeof baseHref === 'string' ? baseHref : undefined,
+            fileName: data.outputName,
+            files: Object.keys(compilation.assets),
+          }
 
           for (const tag of data.assetTags.scripts) {
             stampAttribute(tag, 'src', page, resolved, regexps)

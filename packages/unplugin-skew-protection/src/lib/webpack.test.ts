@@ -352,6 +352,15 @@ describe('applySkewProtectionWebpackPlugin', () => {
     },
   )
 
+  test('matches patterns of tags against the `base` option of html-webpack-plugin', async () => {
+    const { readScripts } = await build(
+      { output: { publicPath: '' }, plugins: [new HtmlWebpackPlugin({ base: { href: '/assets/' } })] },
+      { patterns: ['^/assets/main\\.js$'] },
+    )
+
+    expect(await readScripts()).toEqual(['main.js?nfdpl=abc123'])
+  })
+
   test('does not stamp third-party scripts', async () => {
     const thirdParty = 'https://cdn.example.com/third-party.js'
 

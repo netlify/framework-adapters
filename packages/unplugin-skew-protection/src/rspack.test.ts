@@ -82,8 +82,8 @@ describe.for(VERSIONS)('rspack plugin with Rspack %s', ([, { CssExtractRspackPlu
     return {
       main,
       readManifest: () => readFile(join(root, '.netlify/v1/skew-protection.json'), 'utf8').catch(() => null),
-      readScripts: async () => {
-        const html = await readFile(join(root, 'dist', 'index.html'), 'utf8')
+      readScripts: async (page = 'index.html') => {
+        const html = await readFile(join(root, 'dist', page), 'utf8')
         return [...html.matchAll(/src="([^"]*)"/g)].map(([, src]) => src)
       },
       requestedUrls: async () => (await captureRequestedUrls(await readFile(main, 'utf8'))).sort(),
@@ -110,14 +110,22 @@ describe.for(VERSIONS)('rspack plugin with Rspack %s', ([, { CssExtractRspackPlu
     expect(await readScripts()).toEqual(['/assets/main.js'])
   })
 
-  test.for<[string, () => RspackPluginInstance]>([
-    ['the built-in HtmlRspackPlugin', () => new HtmlRspackPlugin()],
+  test.for<[string, (options?: { base: string; filename: string }) => RspackPluginInstance]>([
+    ['the built-in HtmlRspackPlugin', (options) => new HtmlRspackPlugin(options)],
     // The default in Rsbuild
-    ['html-rspack-plugin', () => new JsHtmlRspackPlugin()],
-    ['html-webpack-plugin', () => new HtmlWebpackPlugin() as unknown as RspackPluginInstance],
-  ])('stamps tags added by %s once', async ([, createHtmlPlugin]) => {
+    ['html-rspack-plugin', (options) => new JsHtmlRspackPlugin(options)],
+    ['html-webpack-plugin', (options) => new HtmlWebpackPlugin(options) as unknown as RspackPluginInstance],
+  ])('stamps tags added by %s, also with its `base` option', async ([, createHtmlPlugin]) => {
     const { readScripts } = await build({ plugins: [createHtmlPlugin()] })
     expect(await readScripts()).toEqual(['/assets/main.js?nfdpl=abc123'])
+
+    const nested = { output: { filename: 'assets/main.js', publicPath: '' } }
+    const page = { base: '/', filename: 'pages/index.html' }
+    const { readScripts: readNestedScripts } = await build(
+      { ...nested, plugins: [createHtmlPlugin(page)] },
+      { patterns: ['^/assets/main\\.js$'], token: 'abc123' },
+    )
+    expect(await readNestedScripts('pages/index.html')).toEqual(['assets/main.js?nfdpl=abc123'])
   })
 
   test.for(['node', 'async-node'] as const)('does not break lazily loaded chunks with target "%s"', async (target) => {
