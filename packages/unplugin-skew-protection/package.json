@@ -1,0 +1,102 @@
+{
+  "name": "@netlify/unplugin-skew-protection",
+  "version": "0.1.0",
+  "description": "Bundler-agnostic plugin for skew-protection on Netlify",
+  "type": "module",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "exports": {
+    "./package.json": "./package.json",
+    "./rolldown": "./dist/rolldown.js",
+    "./rollup": "./dist/rollup.js",
+    "./rspack": "./dist/rspack.js",
+    "./vite": "./dist/vite.js",
+    "./webpack": "./dist/webpack.js"
+  },
+  "files": [
+    "dist/**/*"
+  ],
+  "scripts": {
+    "build": "tsup-node",
+    "prepack": "npm run build",
+    "test": "vitest run",
+    "test:dev": "vitest",
+    "test:ci": "vitest run",
+    "dev": "tsup-node --watch",
+    "publint": "npx -y publint --strict"
+  },
+  "keywords": [
+    "netlify",
+    "rolldown",
+    "rspack",
+    "skew-protection",
+    "unplugin",
+    "vite-plugin",
+    "webpack-plugin"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/netlify/framework-adapters.git",
+    "directory": "packages/unplugin-skew-protection"
+  },
+  "bugs": {
+    "url": "https://github.com/netlify/framework-adapters/issues"
+  },
+  "author": "Netlify Inc.",
+  "devDependencies": {
+    "@jridgewell/trace-mapping": "^0.3.31",
+    "@rollup/plugin-html": "^2.0.0",
+    "@rspack/core": "^2.3.7",
+    "@types/node": "^20.19.43",
+    "css-loader": "^7.1.5",
+    "html-rspack-plugin": "^6.1.12",
+    "html-webpack-plugin": "^5.6.8",
+    "mini-css-extract-plugin": "^2.10.2",
+    "rolldown": "^1.2.5",
+    "rollup": "^4.62.4",
+    "rspack-1": "npm:@rspack/core@^1.7.12",
+    "tsup": "^8.5.1",
+    "vite": "8.5.0-beta.0",
+    "vite-7": "npm:vite@^7.3.8",
+    "vite-8.4": "npm:vite@~8.4.6",
+    "vitest": "^4.1.11",
+    "webpack": "^5.109.2"
+  },
+  "dependencies": {
+    "@jridgewell/remapping": "^2.3.5",
+    "es-module-lexer": "^2.3.2",
+    "magic-string": "^1.2.2",
+    "parse5": "^8.1.1",
+    "unplugin": "^3.3.0"
+  },
+  "peerDependencies": {
+    "@rspack/core": "^1.4.0 || ^2",
+    "html-webpack-plugin": "^5",
+    "rolldown": "^1",
+    "rollup": "^3 || ^4",
+    "vite": "^7 || ^8 || ^8.5.0-beta.0",
+    "webpack": "^5"
+  },
+  "peerDependenciesMeta": {
+    "@rspack/core": {
+      "optional": true
+    },
+    "html-webpack-plugin": {
+      "optional": true
+    },
+    "rolldown": {
+      "optional": true
+    },
+    "rollup": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "webpack": {
+      "optional": true
+    }
+  }
+}
