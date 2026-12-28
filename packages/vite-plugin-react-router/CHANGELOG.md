@@ -1,5 +1,13 @@
 # Changelog
 
+## [4.0.2](https://github.com/netlify/framework-adapters/compare/vite-plugin-react-router-v4.0.1...vite-plugin-react-router-v4.0.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* **vite-plugin-react-router:** support responses with immutable headers ([ab30ce4](https://github.com/netlify/framework-adapters/commit/ab30ce462cc3aea5e809aaa5b2352264e46c9379))
+* **vite-plugin-react-router:** support special characters in static file names with edge rendering ([ab30ce4](https://github.com/netlify/framework-adapters/commit/ab30ce462cc3aea5e809aaa5b2352264e46c9379))
+
 ## [4.0.1](https://github.com/netlify/remix-compute/compare/vite-plugin-react-router-v4.0.0...vite-plugin-react-router-v4.0.1) (2026-12-07)
 
 
