@@ -41,6 +41,18 @@ const defineOriginSsrTests = (defineTest: DefineTest): void => {
     expect(response?.headers()['cache-status']).toMatch(CACHE_STATUS_SERVED_FROM_EDGE)
   })
 
+  defineTest('serves a static file with special characters in its name', async (page, site) => {
+    const response = await page.goto(`${site.url}/special%20(1)+100%25.txt`)
+    expect(response?.status()).toBe(200)
+    await expect(page.getByText('special filename')).toBeVisible()
+  })
+
+  defineTest('supports responses with immutable headers', async (page, site) => {
+    const response = await page.goto(`${site.url}/immutable-redirect`)
+    expect(response?.status()).toBe(200)
+    expect(new URL(page.url()).pathname).toBe('/headers')
+  })
+
   defineTest('serves a response from the CDN (without compute) for a pre-rendered route', async (page, site) => {
     const response = await page.goto(`${site.url}/prerendered`)
     expect(response?.status()).toBe(200)
@@ -151,6 +163,18 @@ const defineEdgeSsrTests = (defineTest: DefineTest): void => {
     const response = await page.goto(logoUrl)
     expect(response?.status()).toBe(200)
     expect(response?.headers()['cache-status']).toMatch(CACHE_STATUS_SERVED_FROM_EDGE)
+  })
+
+  defineTest('serves a static file with special characters in its name', async (page, site) => {
+    const response = await page.goto(`${site.url}/special%20(1)+100%25.txt`)
+    expect(response?.status()).toBe(200)
+    await expect(page.getByText('special filename')).toBeVisible()
+  })
+
+  defineTest('supports responses with immutable headers', async (page, site) => {
+    const response = await page.goto(`${site.url}/immutable-redirect`)
+    expect(response?.status()).toBe(200)
+    expect(new URL(page.url()).pathname).toBe('/headers')
   })
 
   defineTest('serves a response from the CDN (without compute) for a pre-rendered route', async (page, site) => {

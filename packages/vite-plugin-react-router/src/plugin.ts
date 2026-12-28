@@ -35,6 +35,12 @@ const FUNCTION_FILENAME = 'react-router-server.mjs'
 
 const SERVER_ENTRY_MODULE_ID = 'virtual:netlify-server-entry'
 
+/**
+ * Get the `excludedPath` that matches a static file, and nothing else. `excludedPath` takes URL patterns, so characters
+ * with a special meaning must be escaped. A literal `%` is always encoded in a URL.
+ */
+export const getStaticFilePattern = (file: string) => `/${file.replace(/%/g, '%25').replace(/[\\(){}*+?:]/g, '\\$&')}`
+
 const toPosixPath = (path: string) => path.split(sep).join(posixSep)
 
 // Note: these are checked in order. The first match is used.
@@ -253,7 +259,7 @@ export function netlifyPlugin(options: NetlifyPluginOptions = {}): Plugin {
           onlyFiles: true,
           dot: true,
         })
-        const excludedPath = ['/.netlify/*', ...clientFiles.map((file) => `/${file}`), ...additionalExcludedPaths]
+        const excludedPath = ['/.netlify/*', ...clientFiles.map(getStaticFilePattern), ...additionalExcludedPaths]
 
         // Write the server entry point to the Netlify Edge Functions directory
         const edgeFunctionsDir = join(resolvedConfig.root, NETLIFY_EDGE_FUNCTIONS_DIR)
