@@ -56,8 +56,12 @@ export function createNetlifyRequestHandler<TNetlifyContext>({
       // be used based on the user's configuration.
       const response = await reactRouterHandler(request, reactRouterContext)
 
-      // A useful header for debugging
-      response.headers.set('x-nf-runtime', runtimeName)
+      try {
+        // A useful header for debugging
+        response.headers.set('x-nf-runtime', runtimeName)
+      } catch {
+        // The headers are immutable, such as when a route returns the response of `fetch()` or `Response.redirect()`
+      }
 
       console.log(`[${response.status}] ${request.url} (${Date.now() - start}ms)`)
       return response
