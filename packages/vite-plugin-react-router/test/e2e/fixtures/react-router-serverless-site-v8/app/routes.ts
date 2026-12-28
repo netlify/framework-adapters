@@ -7,6 +7,7 @@ export default [
   route('cacheable', 'routes/cacheable.tsx'),
   route('context', 'routes/context.tsx'),
   route('headers', 'routes/headers.tsx'),
+  route('immutable-redirect', 'routes/immutable-redirect.tsx'),
   route('images', 'routes/images.tsx'),
   route('middleware-header', 'routes/middleware-header.tsx'),
   route('prerendered', 'routes/prerendered.tsx'),
