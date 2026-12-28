@@ -47,10 +47,6 @@ export default tseslint.config(
     ignores: ['packages/nuxt-module/'],
   },
   {
-    // Imported as-is with its git history; removed once the package is set up in this monorepo.
-    ignores: ['packages/vite-plugin-react-router/'],
-  },
-  {
     linterOptions: {
       reportUnusedDisableDirectives: true,
     },

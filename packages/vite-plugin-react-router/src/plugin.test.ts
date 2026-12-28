@@ -1,5 +1,4 @@
 import { expect, it } from 'vitest'
-import { Plugin } from 'vite'
 
 import { netlifyPlugin } from './plugin.js'
 

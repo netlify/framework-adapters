@@ -1,13 +1,14 @@
-# We've configured Renovate to open bump PRs for Angular dependencies within our
+# We've configured Renovate to open bump PRs for framework dependencies within our
 # test fixtures. This workflow sends notifications when one of these PRs fails.
 
-name: Notify on Angular bump failures
+name: Notify on framework bump failures
 
 on:
   pull_request:
     types: [opened, synchronize, labeled, unlabeled]
     paths:
       - 'packages/angular-runtime/**'
+      - 'packages/vite-plugin-react-router/**'
 jobs:
   waitForWorkflows:
     name: Wait for workflows

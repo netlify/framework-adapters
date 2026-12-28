@@ -10,6 +10,9 @@
     },
     "packages/nuxt-module": {},
     "packages/vite-plugin": {},
+    "packages/vite-plugin-react-router": {
+      "exclude-paths": ["packages/vite-plugin-react-router/test"]
+    },
     "packages/vite-plugin-tanstack-start": {
       "exclude-paths": ["packages/vite-plugin-tanstack-start/test"]
     }

@@ -4,8 +4,8 @@
 import type { ServerBuild } from 'react-router'
 import type { Context as NetlifyEdgeContext } from '@netlify/edge-functions'
 
-import { createNetlifyRequestHandler, type RequestHandler } from '../lib/handler'
-import { createNetlifyRouterContext, type GetLoadContextFunction } from '../lib/context'
+import { createNetlifyRequestHandler, type RequestHandler } from '../lib/handler.js'
+import { createNetlifyRouterContext, type GetLoadContextFunction } from '../lib/context.js'
 
 // Augment the user's `AppLoadContext` to include Netlify context fields
 // This is the recommended approach: https://reactrouter.com/upgrading/remix#9-update-types-for-apploadcontext.

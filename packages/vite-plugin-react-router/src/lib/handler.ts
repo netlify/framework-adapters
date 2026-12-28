@@ -5,7 +5,7 @@ import {
   createRequestHandler as createReactRouterRequestHandler,
 } from 'react-router'
 
-import type { GetLoadContextFunction } from './context'
+import type { GetLoadContextFunction } from './context.js'
 
 /**
  * Configuration for creating a Netlify request handler
@@ -18,10 +18,7 @@ export interface CreateRequestHandlerConfig<TNetlifyContext> {
   runtimeName: string
 }
 
-export type RequestHandler<TNetlifyContext> = (
-  request: Request,
-  context: TNetlifyContext,
-) => Promise<Response>
+export type RequestHandler<TNetlifyContext> = (request: Request, context: TNetlifyContext) => Promise<Response>
 
 /**
  * Shared implementation for creating Netlify request handlers (Functions or Edge Functions).
@@ -50,8 +47,7 @@ export function createNetlifyRequestHandler<TNetlifyContext>({
 
         return ctx
       }
-      const reactRouterContext =
-        (await getLoadContext?.(request, netlifyContext)) ?? getDefaultReactRouterContext()
+      const reactRouterContext = (await getLoadContext?.(request, netlifyContext)) ?? getDefaultReactRouterContext()
 
       // @ts-expect-error -- createReactRouterRequestHandler has conditional types based on the
       // presence of `future.v8_middleware` in the user's config. When enabled, it expects
