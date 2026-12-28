@@ -3,5 +3,6 @@
   "packages/nuxt-module": "1.0.1",
   "packages/unplugin-skew-protection": "0.1.0",
   "packages/vite-plugin": "3.2.0",
+  "packages/vite-plugin-react-router": "4.0.1",
   "packages/vite-plugin-tanstack-start": "1.4.0"
 }

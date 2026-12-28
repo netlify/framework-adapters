@@ -1,6 +1,6 @@
 # Netlify Framework Adapters
 
-Netlify framework adapters for Angular, Nuxt, Skew Protection, Vite, and TanStack Start
+Netlify framework adapters for Angular, Nuxt, Skew Protection, Vite, React Router, and TanStack Start
 
 ## Installation
 
@@ -32,4 +32,5 @@ npm run dev
 | 🚀 [@netlify/nuxt](packages/nuxt-module)                                      | Nuxt module with a local emulation of the Netlify environment | [![npm version](https://img.shields.io/npm/v/@netlify/nuxt.svg)](https://www.npmjs.com/package/@netlify/nuxt)                                             |
 | 🔌 [@netlify/unplugin-skew-protection](packages/unplugin-skew-protection)     | Bundler-agnostic plugin for Netlify Skew Protection           | [![npm version](https://img.shields.io/npm/v/@netlify/unplugin-skew-protection.svg)](https://www.npmjs.com/package/@netlify/unplugin-skew-protection)     |
 | 🔌 [@netlify/vite-plugin](packages/vite-plugin)                               | Vite plugin with a local emulation of the Netlify environment | [![npm version](https://img.shields.io/npm/v/@netlify/vite-plugin.svg)](https://www.npmjs.com/package/@netlify/vite-plugin)                               |
+| 🔌 [@netlify/vite-plugin-react-router](packages/vite-plugin-react-router)     | Vite plugin for React Router 7+ on Netlify                    | [![npm version](https://img.shields.io/npm/v/@netlify/vite-plugin-react-router.svg)](https://www.npmjs.com/package/@netlify/vite-plugin-react-router)     |
 | 🔌 [@netlify/vite-plugin-tanstack-start](packages/vite-plugin-tanstack-start) | Vite plugin for TanStack Start on Netlify                     | [![npm version](https://img.shields.io/npm/v/@netlify/vite-plugin-tanstack-start.svg)](https://www.npmjs.com/package/@netlify/vite-plugin-tanstack-start) |

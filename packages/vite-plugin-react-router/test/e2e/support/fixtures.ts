@@ -1,34 +1,9 @@
 import { test as base } from '@playwright/test'
 
-import { type Fixture, deployFixture } from './deploy-to-netlify'
+import { type Fixture, deployFixture } from './deploy-to-netlify.js'
 
-/* eslint-disable-next-line @typescript-eslint/no-empty-interface */
 interface TestFixtures {}
 interface WorkerFixtures {
-  /**
-   * A (Vite) Remix site using origin SSR
-   */
-  serverlessSite: Fixture
-  /**
-   * A (Vite) Remix site using edge SSR
-   */
-  edgeSite: Fixture
-  /**
-   * A Hydrogen v2 site using Vite Remix and edge SSR
-   *
-   * NOTE: `PUBLIC_STORE_DOMAIN` and `SESSION_SECRET` are populated for this fixture
-   */
-  hydrogenViteSite: Fixture
-  /**
-   * A Hydrogen v2 site using Vite Remix and edge SSR, but invalid for use with Netlify packages
-   * because it is missing a `server.ts` (or .js, etc.) SSR "entrypoint" file.
-   *
-   * As we intend for this to fail to build at all, the fixture resolves to an Error (or `null` if
-   * it didn't fail).
-   *
-   * NOTE: `PUBLIC_STORE_DOMAIN` and `SESSION_SECRET` are populated for this fixture
-   */
-  hydrogenViteSiteNoEntrypoint: Error | null
   /**
    * A Hydrogen site using React Router 7 and edge SSR
    *
@@ -91,38 +66,6 @@ interface WorkerFixtures {
 }
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
-  serverlessSite: [
-    async ({}, use) => {
-      const fixture = await deployFixture('serverless-site')
-      await use(fixture)
-    },
-    { scope: 'worker' },
-  ],
-  edgeSite: [
-    async ({}, use) => {
-      const fixture = await deployFixture('edge-site')
-      await use(fixture)
-    },
-    { scope: 'worker' },
-  ],
-  hydrogenViteSite: [
-    async ({}, use) => {
-      const fixture = await deployFixture('hydrogen-remix-vite-site')
-      await use(fixture)
-    },
-    { scope: 'worker' },
-  ],
-  hydrogenViteSiteNoEntrypoint: [
-    async ({}, use) => {
-      try {
-        await deployFixture('hydrogen-remix-vite-site-no-entrypoint')
-        await use(null)
-      } catch (err: unknown) {
-        await use(err as Error)
-      }
-    },
-    { scope: 'worker' },
-  ],
   hydrogenReactRouterSite: [
     async ({}, use) => {
       const fixture = await deployFixture('hydrogen-react-router-site')

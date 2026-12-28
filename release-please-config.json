@@ -11,6 +11,9 @@
     "packages/nuxt-module": {},
     "packages/unplugin-skew-protection": {},
     "packages/vite-plugin": {},
+    "packages/vite-plugin-react-router": {
+      "exclude-paths": ["packages/vite-plugin-react-router/test"]
+    },
     "packages/vite-plugin-tanstack-start": {
       "exclude-paths": ["packages/vite-plugin-tanstack-start/test"]
     }
